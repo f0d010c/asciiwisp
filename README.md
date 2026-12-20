@@ -1,72 +1,224 @@
-# Glyphscape
+<div align="center">
+  <img src="assets/readme/glyphscape.png" width="72" alt="Glyphscape icon">
+  <h1>Glyphscape</h1>
+  <p><strong>A living desktop, drawn one character at a time.</strong></p>
+  <p>A native procedural ASCII wallpaper engine for Windows.</p>
+  <p><code>C17</code> · <code>OpenGL 3.3</code> · <code>GLSL</code> · <code>Win32</code></p>
+  <p>
+    <a href="#scenes">Scenes</a> ·
+    <a href="#getting-started">Getting started</a> ·
+    <a href="#customization">Customization</a> ·
+    <a href="#performance">Performance</a> ·
+    <a href="#architecture">Architecture</a>
+  </p>
+  <img src="assets/readme/whispering-grove.png" width="100%" alt="A glowing procedural ASCII tree with drifting leaves under a starry sky">
+</div>
 
-A native, procedural ASCII wallpaper engine for Windows, written in C17 and OpenGL 3.3.
+Glyphscape generates animated environments directly on the Windows desktop, behind the desktop icons. Every scene is built from ASCII glyphs, mathematical functions, seeded procedural generation and GPU shaders. Trees sway in the wind, galaxies rotate, oceans roll and auroras move in real time.
 
-![Scene gallery](Scene%20Gallery.png)
+The engine is written in C17 from the ground up, with an emphasis on efficient resource use and practical graphics and systems programming.
 
 ## Scenes
 
-- **Whispering Grove** — branching trees, glowing foliage, wind, falling leaves, fireflies and seasonal colors.
-- **Spiral Night** — rotating spiral arms, dark dust lanes and a luminous galactic core in a fixed viewing plane.
-- **Tempest Sea** — animated storm waves, rainfall and occasional lightning.
-- **Midnight Metropolis** — neon buildings, rain and shimmering reflections.
-- **Veil Nebula** — flowing stellar gas clouds and stars.
-- **Ember Caldera** — volcanic terrain, glowing lava, ash and rising embers.
-- **Polar Lights** — animated aurora ribbons, mountain silhouettes and a reflective lake.
+Every scene can be regenerated with a new seed. Saved seeds let you return to your favorite variations.
 
-## Build
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme/whispering-grove.png" width="100%" alt="Whispering Grove"><br>
+      <strong>Whispering Grove</strong><br>
+      Branching trees, luminous foliage, falling leaves, fireflies and changing seasons.
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme/spiral-night.png" width="100%" alt="Spiral Night"><br>
+      <strong>Spiral Night</strong><br>
+      Rotating spiral arms, dark dust lanes and a luminous galactic core.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/readme/tempest-sea.png" width="100%" alt="Tempest Sea"><br>
+      <strong>Tempest Sea</strong><br>
+      Rolling waves, rain and intermittent lightning.
+    </td>
+    <td valign="top">
+      <img src="assets/readme/midnight-metropolis.png" width="100%" alt="Midnight Metropolis"><br>
+      <strong>Midnight Metropolis</strong><br>
+      Neon skyscrapers, falling rain and shimmering reflections.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/readme/veil-nebula.png" width="100%" alt="Veil Nebula"><br>
+      <strong>Veil Nebula</strong><br>
+      Flowing stellar gas clouds and a scattered field of stars.
+    </td>
+    <td valign="top">
+      <img src="assets/readme/ember-caldera.png" width="100%" alt="Ember Caldera"><br>
+      <strong>Ember Caldera</strong><br>
+      Volcanic terrain, radiant lava and drifting embers.
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top">
+      <img src="assets/readme/polar-lights.png" width="50%" alt="Polar Lights"><br>
+      <strong>Polar Lights</strong><br>
+      Animated aurora ribbons, mountain silhouettes and a reflective lake.
+    </td>
+  </tr>
+</table>
 
-Requires Windows, Visual Studio 2022 Build Tools with the C/C++ toolset and Windows SDK, CMake 3.21 or later, and Git. GLFW is fetched at a fixed release. The generated GLAD source is included.
+<sub>All screenshots are captured from Glyphscape's renderer.</sub>
 
-    cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-    cmake --build build --config Release --parallel
+## Getting started
 
-The executable is build/Release/AsciiWallpaper.exe.
+### Prerequisites
 
-## Run
+| Requirement | Purpose |
+| --- | --- |
+| Windows 10 or 11 | Win32 desktop and tray integration |
+| OpenGL 3.3-compatible graphics driver | GPU rendering |
+| Visual Studio 2022 Build Tools | MSVC C17 compiler and Windows SDK |
+| CMake 3.21+ and Git | Build configuration and dependency retrieval |
 
-    .\build\Release\AsciiWallpaper.exe --wallpaper
+GLFW is fetched by CMake at a pinned version. The generated GLAD loader is already included in the repository.
 
-Glyphscape attaches to the Explorer desktop layer. Left-click its golden tree tray icon to open the dark settings panel. Right-click for quick controls. The app supports an optional live preview and a persistent Static mode that pauses continuous rendering. Disabling Static mode resumes the same simulation in the current session.
+### Build and launch
 
-    .\build\Release\AsciiWallpaper.exe --settings
-    .\build\Release\AsciiWallpaper.exe --preview
-    .\build\Release\AsciiWallpaper.exe --stop
+Open PowerShell in your desired project directory.
 
-Press F1 in preview mode to open Settings.
+~~~powershell
+git clone https://github.com/f0d010c/glyphscape.git
+cd glyphscape
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release --parallel
+.\build\Release\AsciiWallpaper.exe --wallpaper
+~~~
 
-## Presets
+Glyphscape attaches to the primary desktop behind its icons and adds a golden tree icon to the system tray.
 
-Select **Presets...** in Settings, then **Save preset...** or **Load preset...**. Each named INI file contains the selected scene, seed, remembered seed per scene, visual settings, frame limits and pause state.
+| Action | How |
+| --- | --- |
+| Open settings | Left-click the tray icon |
+| Quick controls | Right-click the tray icon |
+| See the wallpaper in a window | Run with `--preview` |
+| Open settings from preview | Press F1 |
+| Exit | Right-click the tray icon and select Exit wallpaper |
 
-The app opens the repository's presets directory by default when running a development build. A standalone executable uses a presets directory alongside itself. The committed presets/current.ini is a snapshot of the owner's current configuration. Other named presets can be added to the same folder and committed when desired.
+The executable also supports these commands.
 
-Local seed history remains in seed_history.txt beside the executable. Importing a preset preserves existing seed history and records its remembered seeds. Windows startup is a separate per-user preference.
+~~~powershell
+.\build\Release\AsciiWallpaper.exe --settings
+.\build\Release\AsciiWallpaper.exe --preview
+.\build\Release\AsciiWallpaper.exe --stop
+~~~
 
-## Configuration and performance
+## Customization
 
-Glyphscape saves live configuration to settings.ini beside the executable. Generated builds, local state, diagnostics and machine-specific shortcuts are excluded from Git.
+The native dark settings panel applies changes live. Use the optional preview to see your adjustments in a separate window.
 
-Visible rendering is capped at the primary monitor's refresh rate. Frame rates can be chosen from 30 to 180 FPS in Settings, with a separate partially covered target. Fully covered desktops, locked sessions, display power-off and inactivity suspend rendering. Static mode renders again when settings change or the desktop becomes visible.
+- **Appearance** — scene selection, character density, brightness and glyph glow.
+- **Motion** — scene-specific movement speed and cursor influence.
+- **Forest** — palettes and an automatic seasonal color cycle.
+- **Seeds** — regenerate scenes and revisit previously generated variations.
+- **Performance** — visible and partial frame-rate limits.
+- **Startup** — launch automatically with Windows.
 
-The renderer uploads static glyph data once per scene and animates them with GLSL. Forest particles update a small streaming buffer. The optional settings preview has a separate context and releases its resources when disabled.
+### Static mode
 
-The primary Windows monitor is supported. Explorer desktop attachment relies on shell behavior and remains dependent on Windows versions. Preview mode is available if desktop attachment fails.
+Enable **Static mode** in Settings or use **Static wallpaper** in the tray menu to freeze the current frame. The engine stops animation updates and continuous rendering while retaining the scene in memory. Disable the toggle to resume from the same animation time during the current session.
 
-## Source structure
+Visual changes can still trigger a redraw while static.
 
-- src/main.c — application lifecycle, tray commands, frame scheduling and profiling.
-- src/scene.c — procedural forest, leaf simulation, and common scene utilities.
-- src/environments.c — six other procedural environments.
-- src/renderer.c — GDI-generated ASCII atlas, instanced OpenGL rendering and shaders.
-- src/desktop.c — Explorer attachment, desktop visibility and idle checks.
-- src/settings.c — local configuration, seed history and portable presets.
-- src/panel.c — native dark settings panel.
-- assets/ — embedded multi-resolution application icon.
-- external/glad/ — generated OpenGL loader.
+### Presets
 
-## Validation
+Select **Presets...** in Settings to save or load a named INI file. Presets contain the scene, visual settings, frame limits, pause state and each scene's remembered seed.
 
-All seven scene generators were rendered and visually inspected. Static mode was verified to resume from exactly the same animation time, and preset saving and loading were tested against valid and invalid files.
+| File | Purpose |
+| --- | --- |
+| [current.ini](presets/current.ini) | Saved configuration snapshot |
+| [Spiral night.ini](presets/Spiral%20night.ini) | Named galaxy preset |
+| `settings.ini` | Automatically maintained local configuration |
+| `seed_history.txt` | Local history of previously generated seeds |
 
-On an RX 6650 XT and a 2560×1440, 180 Hz display, a previous 25-second preview sustained approximately 179.8 FPS and 0.39% CPU, with separate active GPU samples around 4.2–4.8% 3D utilization. The desktop process used approximately 140 MiB working set with Settings closed in a recent measurement. RAM and GPU usage depend on resolution and graphics drivers. The original 50 MB memory target remains unmet.
+The [presets directory](presets/) can be version-controlled or shared. The live configuration and seed history are kept alongside the executable. Importing a preset preserves existing seed history. Windows startup is a separate per-user preference.
+
+## Performance
+
+Glyphscape adjusts its rendering rate to desktop visibility and monitor refresh rate. Its default targets are:
+
+| Desktop state | Target |
+| --- | ---: |
+| Fully visible | Up to 180 FPS |
+| Partially covered | 60 FPS |
+| Fully covered | Suspended |
+| Fullscreen application covering the desktop | Suspended |
+| Monitor off or session locked | Suspended |
+| System inactivity | Suspended |
+| Static mode | 0 continuous FPS |
+
+Frame limits are configurable and capped by the primary monitor's refresh rate. A 60 Hz laptop therefore needs at most 60 FPS of continuous rendering.
+
+### Desktop benchmark
+
+**Hardware** — Ryzen 7 5700X, Radeon RX 6650 XT, 2560 × 1440 at 180 Hz.
+
+Measured the installed Release build of Glyphscape 1.0.0, using Whispering Grove with the settings panel closed. Each mode was sampled approximately once per second for 15 samples.
+
+| Metric | Animated | Static |
+| --- | ---: | ---: |
+| CPU utilization | 0.529% | 0.013% |
+| GPU utilization (3D engine) | 5.794% | 0.004% |
+| Working set (RAM) | 123.52 MiB | 123.86 MiB |
+| Private committed memory | 125.32 MiB | 125.65 MiB |
+
+CPU is normalized to total system processing capacity. GPU usage is the wallpaper process's Windows GPU engine utilization averaged over the samples. The animated sample included changes between the 180 and 60 FPS visibility targets. The static sample also included brief visibility changes. These measurements reflect actual desktop use, including adaptive frame-rate behavior.
+
+Static mode nearly eliminates ongoing CPU and GPU work by retaining the scene and waiting for events. Memory remains allocated to support instant resumption. The original targets of under 2% GPU utilization and 50 MB RAM during animation still need optimization and hardware validation.
+
+### Rendering strategy
+
+- Instanced drawing of characters using a GDI-generated glyph texture atlas.
+- Static scene data uploaded when generating a scene, with animation performed by GLSL.
+- A small streaming buffer for dynamic forest particles.
+- Frame timing based on elapsed time and waitable timers.
+- Optional live settings preview with its own OpenGL context, released when disabled.
+
+## Architecture
+
+~~~mermaid
+flowchart TD
+    A["Application · main.c"] --> D["Desktop integration"]
+    A --> S["Settings & presets"]
+    A --> T["Frame scheduler"]
+    A --> P["Native settings panel"]
+    S --> G["Scene generation"]
+    T --> U["Simulation & particles"]
+    G --> R["ASCII renderer"]
+    U --> R
+    R --> GL["OpenGL · GLSL · GPU"]
+    D --> T
+    GL --> W["Windows desktop"]
+~~~
+
+| Module | Responsibility |
+| --- | --- |
+| [main.c](src/main.c) | Application lifecycle, tray commands, frame scheduling and profiling |
+| [scene.c](src/scene.c) | Forest generation, leaf simulation and shared scene utilities |
+| [environments.c](src/environments.c) | The six additional procedural environments |
+| [renderer.c](src/renderer.c) | ASCII atlas generation, instanced rendering, shaders and GPU resource lifetime |
+| [desktop.c](src/desktop.c) | Explorer attachment, visibility detection and idle checks |
+| [settings.c](src/settings.c) | Configuration, seed history and portable presets |
+| [panel.c](src/panel.c) | Native dark settings interface |
+
+### Technology
+
+C17 handles engine logic, memory and simulation. OpenGL 3.3 and GLSL provide rendering and visual effects. GLFW creates the window and context, GLAD loads OpenGL functions, and Win32 integrates with Explorer and the operating system. GDI creates the glyph atlas.
+
+## Development status
+
+Glyphscape currently supports seven procedural environments, desktop integration, live settings, presets, static mode and adaptive rendering. All seven scene generators have been rendered and inspected. Static mode has been verified to resume at the exact same simulation timestamp. Preset loading has been tested with valid and invalid files.
+
+The current implementation targets the primary monitor. Explorer attachment depends on Windows shell behavior, and a standard preview window is available if desktop attachment fails. Performance on laptops and integrated graphics still needs hardware testing.
+
+Future work includes additional environments, broader display support and ongoing CPU, GPU and memory optimization.
