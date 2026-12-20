@@ -65,10 +65,15 @@ Every scene can be regenerated with a new seed. Saved seeds let you return to yo
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center" valign="top">
-      <img src="assets/readme/polar-lights.png" width="50%" alt="Polar Lights"><br>
+    <td valign="top">
+      <img src="assets/readme/polar-lights.png" width="100%" alt="Polar Lights"><br>
       <strong>Polar Lights</strong><br>
       Animated aurora ribbons, mountain silhouettes and a reflective lake.
+    </td>
+    <td valign="top">
+      <img src="assets/readme/sakura-bloom.png" width="100%" alt="Sakura Bloom"><br>
+      <strong>Sakura Bloom</strong><br>
+      A broad cherry blossom canopy, drifting pink petals and soft spring light.
     </td>
   </tr>
 </table>
@@ -124,7 +129,7 @@ The native dark settings panel applies changes live. Use the optional preview to
 
 - **Appearance** — scene selection, character density, brightness and glyph glow.
 - **Motion** — scene-specific movement speed and cursor influence.
-- **Forest** — palettes and an automatic seasonal color cycle.
+- **Whispering Grove** — palettes and an automatic seasonal color cycle. Sakura Bloom has a dedicated cherry blossom palette.
 - **Seeds** — regenerate scenes and revisit previously generated variations.
 - **Performance** — visible and partial frame-rate limits.
 - **Startup** — launch automatically with Windows.
@@ -209,7 +214,7 @@ flowchart TD
 | Module | Responsibility |
 | --- | --- |
 | [main.c](src/main.c) | Application lifecycle, tray commands, frame scheduling and profiling |
-| [scene.c](src/scene.c) | Forest generation, leaf simulation and shared scene utilities |
+| [scene.c](src/scene.c) | Forest and sakura generation, leaf and petal simulation, shared scene utilities |
 | [environments.c](src/environments.c) | The six additional procedural environments |
 | [renderer.c](src/renderer.c) | ASCII atlas generation, instanced rendering, shaders and GPU resource lifetime |
 | [desktop.c](src/desktop.c) | Explorer attachment, visibility detection and idle checks |
@@ -222,7 +227,7 @@ C17 handles engine logic, memory and simulation. OpenGL 3.3 and GLSL provide ren
 
 ## Development status
 
-Glyphscape currently supports seven procedural environments, desktop integration, live settings, presets, static mode and adaptive rendering. All seven scene generators have been rendered and inspected. Static mode has been verified to resume at the exact same simulation timestamp. Preset loading has been tested with valid and invalid files.
+Glyphscape currently supports eight procedural environments, desktop integration, live settings, presets, static mode and adaptive rendering. All eight scene generators have been rendered and inspected. Static mode has been verified to resume at the exact same simulation timestamp. Preset loading has been tested with valid and invalid files.
 
 The current implementation targets the primary monitor. Explorer attachment depends on Windows shell behavior, and a standard preview window is available if desktop attachment fails. Performance on laptops and integrated graphics still needs hardware testing.
 

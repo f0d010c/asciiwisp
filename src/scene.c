@@ -7,7 +7,7 @@
 const wchar_t *scene_name(int id){
     static const wchar_t *const names[SCENE_COUNT]={
         L"Whispering grove",L"Spiral night",L"Tempest sea",L"Midnight metropolis",
-        L"Veil nebula",L"Ember caldera",L"Polar lights"
+        L"Veil nebula",L"Ember caldera",L"Polar lights",L"Sakura bloom"
     };
     return names[id>=0&&id<SCENE_COUNT?id:SCENE_FOREST];
 }
@@ -69,7 +69,7 @@ static void twig(Tree *t,float x,float y,float angle,float length,float radius,i
     twig(t,mx,my,angle+d*between(&t->rng,0.34f,0.76f),length*between(&t->rng,0.45f,0.61f),radius*0.43f,depth-1);
     if(depth<=2)cluster(t,ex,ey,between(&t->rng,0.035f,0.06f));
 }
-static void generate_tree(Tree *t,uint32_t seed) {
+static void generate_tree(Tree *t,uint32_t seed,bool sakura) {
     memset(t,0,sizeof *t);t->rng=seed;
     float px=0,py=0;
     for(int i=1;i<=11;i++) {
@@ -102,11 +102,27 @@ static void generate_tree(Tree *t,uint32_t seed) {
         t->branches[t->bn++]=(Branch){d*0.6f,0.06f,d*2.7f,-0.025f,0.017f,0.002f};
     }
     for(int i=0;i<t->bn;i++){
-        Branch *b=&t->branches[i];b->ax*=1.08f;b->bx*=1.08f;b->ay*=.88f;b->by*=.88f;
+        Branch *b=&t->branches[i];float spread=sakura?1.43f:1.08f,height=sakura?.79f:.88f;
+        b->ax*=spread;b->bx*=spread;b->ay*=height;b->by*=height;
     }
     for(int i=0;i<t->cn;i++){
-        Cluster *c=&t->clusters[i];c->x*=1.08f;c->y*=.88f;c->rx*=1.04f;c->ry*=.92f;
+        Cluster *c=&t->clusters[i];c->x*=sakura?1.43f:1.08f;c->y*=sakura?.79f:.88f;
+        c->rx*=sakura?1.29f:1.04f;c->ry*=sakura?.81f:.92f;
     }
+    // Center the generated silhouette, including asymmetric branches and clusters.
+    float left=0,right=0;
+    for(int i=0;i<t->bn;i++){
+        Branch *b=&t->branches[i];
+        left=fminf(left,fminf(b->ax-b->ra,b->bx-b->rb));
+        right=fmaxf(right,fmaxf(b->ax+b->ra,b->bx+b->rb));
+    }
+    for(int i=0;i<t->cn;i++){
+        Cluster *c=&t->clusters[i];
+        left=fminf(left,c->x-c->rx);right=fmaxf(right,c->x+c->rx);
+    }
+    float center=(left+right)*.5f;
+    for(int i=0;i<t->bn;i++){t->branches[i].ax-=center;t->branches[i].bx-=center;}
+    for(int i=0;i<t->cn;i++)t->clusters[i].x-=center;
 }
 static float distance_branch(float x,float y,const Branch *b,float *edge) {
     float dx=b->bx-b->ax,dy=b->by-b->ay,s=dx*dx+dy*dy;if(s<1e-8f)return -1;
@@ -114,9 +130,11 @@ static float distance_branch(float x,float y,const Branch *b,float *edge) {
     float ox=x-(b->ax+dx*t),oy=y-(b->ay+dy*t);*edge=ox/(r+0.0001f);
     return 1-sqrtf(ox*ox+oy*oy)/(r+0.0001f);
 }
-static void palette(int theme,float l,float *r,float *g,float *b) {
+static void palette(int theme,bool sakura,float l,float *r,float *g,float *b) {
     l=scene_clamp(l,0,1);
-    if(theme==1){*r=scene_mix(.10f,.68f,l);*g=scene_mix(.31f,.95f,l);*b=scene_mix(.19f,.52f,l);}
+    if(sakura){
+        *r=scene_mix(.50f,1.0f,l);*g=scene_mix(.12f,.83f,l);*b=scene_mix(.33f,.92f,l);
+    }else if(theme==1){*r=scene_mix(.10f,.68f,l);*g=scene_mix(.31f,.95f,l);*b=scene_mix(.19f,.52f,l);}
     else if(theme==2){*r=scene_mix(.21f,.78f,l);*g=scene_mix(.32f,.89f,l);*b=scene_mix(.48f,1,l);}
     else {*r=scene_mix(.48f,1,l);*g=scene_mix(.20f,.89f,l);*b=scene_mix(.065f,.49f,l);}
 }
@@ -143,9 +161,10 @@ static float distant_canopy(float x,float y,uint32_t seed){
     return silhouette;
 }
 static bool make_forest(Scene *s,uint32_t seed) {
-    Tree t;generate_tree(&t,seed);
+    bool sakura=s->scene_id==SCENE_SAKURA;
+    Tree t;generate_tree(&t,seed,sakura);
     int cols=(s->width+s->cell_width-1)/s->cell_width,rows=(s->height+s->cell_height-1)/s->cell_height;
-    float h=(float)s->height,bx=(float)s->width*0.57f,by=h*0.875f;
+    float h=(float)s->height,bx=(float)s->width*.5f,by=h*0.875f;
     const char leaves[]="vxyosXOV*+.;:Ycua",bark[]="|/\\YV!lI:.;",stars[]="..*+.:",grass[]=".,'/\\;_";
     for(int row=0;row<rows;row++)for(int col=0;col<cols;col++){
         float px=(float)(col*s->cell_width)+0.5f*(float)s->cell_width,py=(float)(row*s->cell_height)+0.5f*(float)s->cell_height;
@@ -172,11 +191,11 @@ static bool make_forest(Scene *s,uint32_t seed) {
         if(branch&&(!foliage||bc>.51f||q>.78f)){
             float shade=scene_clamp(.20f+.26f*tex+.28f*(1-fabsf(be))+.12f*r,0,1);
             g.glyph=(float)(unsigned char)bark[scene_hash(col,row,seed+3)%(sizeof bark-1)];
-            g.red=shade*.92f;g.green=shade*.69f;g.blue=shade*.46f;g.alpha=.82f;g.kind=1;
+            g.red=shade*.92f;g.green=shade*(sakura?.62f:.69f);g.blue=shade*(sakura?.61f:.46f);g.alpha=.82f;g.kind=1;
         }else if(foliage){
             float light=scene_clamp(.60f-.37f*x+.48f*(y-.35f),.1f,1);
             float bright=scene_clamp(.06f+tex*.47f+lc*.20f+r*.21f+light*.28f,.05f,1);
-            palette(s->theme,bright,&g.red,&g.green,&g.blue);
+            palette(s->theme,sakura,bright,&g.red,&g.green,&g.blue);
             g.glyph=(float)(unsigned char)leaves[scene_hash(col,row,seed+9)%(sizeof leaves-1)];
             g.alpha=scene_mix(.47f,.98f,scene_clamp(cov*1.8f+q*.44f,0,1));g.kind=2;
         }else{
@@ -186,6 +205,11 @@ static bool make_forest(Scene *s,uint32_t seed) {
                 float close=scene_clamp(1+(y-hill)*10,0,1);
                 g.glyph=(float)(unsigned char)grass[scene_hash(col,row,seed+4)%(sizeof grass-1)];
                 g.red=scene_mix(.10f,.59f,close*q);g.green=g.red*.61f;g.blue=g.red*.30f;g.alpha=.66f;
+                if(sakura&&q>.66f&&fabsf(x)<.48f){
+                    g.glyph=(float)(unsigned char)".+*o"[scene_hash(col,row,seed+19)%4];
+                    palette(s->theme,true,.24f+close*q*.29f,&g.red,&g.green,&g.blue);
+                    g.alpha=.52f;
+                }
             }else if(distant>0&&r<distant*.39f){
                 float haze=.12f+.10f*tex;
                 g.glyph=(float)(unsigned char)"-/\\.:|"[scene_hash(col,row,seed+12)%6];
@@ -204,22 +228,24 @@ static bool make_forest(Scene *s,uint32_t seed) {
 }
 static void reset_leaf(Scene *s,Leaf *l,bool initial) {
     float h=(float)s->height;uint32_t *r=&s->random_state;
-    l->x=(float)s->width*.57f+between(r,-.33f,.33f)*h;l->y=h*between(r,.20f,.52f);
+    l->x=(float)s->width*.5f+between(r,-.33f,.33f)*h;l->y=h*between(r,.20f,.52f);
     // Choose a real foliage cell as the point a leaf detaches from.
     if(s->count)for(int tries=0;tries<24;tries++){
         const Glyph *g=&s->glyphs[next_random(r)%s->count];
         if(g->kind==2){l->x=g->x;l->y=g->y;break;}
     }
     if(initial)l->y+=between(r,0,.32f)*h;
+    bool sakura=s->scene_id==SCENE_SAKURA;
     l->vx=between(r,-8,10)*h/1080;l->vy=between(r,14,34)*h/1080;
+    if(sakura)l->vy*=.67f;
     l->phase=between(r,0,2*PI);l->spin=between(r,-2.1f,2.1f);l->size=between(r,.58f,1);
     l->angle=between(r,-PI,PI);l->age=0;l->settled=false;l->rest_duration=between(r,15,38);
-    palette(s->theme,between(r,.48f,.96f),&l->red,&l->green,&l->blue);
-    l->glyph=(unsigned char)"vx+oY.,"[next_random(r)%7];
+    palette(s->theme,sakura,between(r,.48f,.96f),&l->red,&l->green,&l->blue);
+    l->glyph=(unsigned char)(sakura?"*+o.:v,":"vx+oY.,")[next_random(r)%7];
 }
 static void reset_firefly(Scene *s,Firefly *f){
     uint32_t *r=&s->random_state;float h=(float)s->height;
-    f->x=(float)s->width*.57f+between(r,-.46f,.46f)*h;
+    f->x=(float)s->width*.5f+between(r,-.46f,.46f)*h;
     f->y=between(r,.34f,.85f)*h;f->phase=between(r,0,2*PI);
     f->speed=between(r,.12f,.48f);f->radius=between(r,12,65)*h/1080;
     f->brightness=between(r,.45f,.95f);
@@ -227,9 +253,10 @@ static void reset_firefly(Scene *s,Firefly *f){
 bool scene_create(Scene *s,int w,int h,int cw,int ch,uint32_t seed,int theme,int scene_id) {
     memset(s,0,sizeof *s);s->width=w;s->height=h;s->cell_width=cw;s->cell_height=ch;s->random_state=seed?seed:1234567;
     s->theme=theme;s->scene_id=scene_id;
-    bool generated=scene_id==SCENE_FOREST?make_forest(s,seed):environment_create(s,seed);
+    bool tree_scene=scene_id==SCENE_FOREST||scene_id==SCENE_SAKURA;
+    bool generated=tree_scene?make_forest(s,seed):environment_create(s,seed);
     if(!generated){scene_destroy(s);return false;}
-    if(scene_id==0){
+    if(tree_scene){
         s->leaf_count=LEAF_COUNT;s->firefly_count=FIREFLY_COUNT;s->particle_count=s->leaf_count+s->firefly_count;
         s->leaves=calloc(s->leaf_count,sizeof *s->leaves);
         s->fireflies=calloc(s->firefly_count,sizeof *s->fireflies);
@@ -249,7 +276,7 @@ void scene_update(Scene *s,float d,float wind) {
     s->clock+=d;float h=(float)s->height,scale=h/1080;
     for(size_t i=0;i<s->leaf_count;i++){
         Leaf *l=&s->leaves[i];float flutter=sinf(s->clock*(.7f+fabsf(l->spin))+l->phase);
-        float x=(l->x-(float)s->width*.57f)/h;
+        float x=(l->x-(float)s->width*.5f)/h;
         float ground=h*(.875f-terrain(x));
         float flow=wind*(10+20*sinf(s->clock*.37f-x*9.2f)+9*sinf(s->clock*.81f+1.2f-x*5));
         l->age+=d;
@@ -275,7 +302,7 @@ void scene_update(Scene *s,float d,float wind) {
         float x=f->x+f->radius*(sinf(phase)+.35f*sinf(phase*1.83f));
         float y=f->y+f->radius*.57f*cosf(phase*1.29f+f->phase);
         float blink=.14f+.86f*powf(.5f+.5f*sinf(phase*3.1f+f->phase),2.6f);
-        s->particle_glyphs[s->leaf_count+i]=(Glyph){x,y,(float)(unsigned char)(i%7==0?'*':'.'),.95f,.91f,.42f,
+        s->particle_glyphs[s->leaf_count+i]=(Glyph){x,y,(float)(unsigned char)(i%7==0?'*':'.'),.95f,.91f,s->scene_id==SCENE_SAKURA?.72f:.42f,
             blink*f->brightness,6,f->phase};
     }
 }

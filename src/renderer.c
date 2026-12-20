@@ -42,7 +42,7 @@ static const char *vertex_shader=
     " pos.y+=ribbon*resolution.y*.016;pos.x+=sin(motionTime*.19+pos.y/resolution.y*4.6)*cell.x*.9;}"
     " if(kind==14.0)pos.x+=sin(motionTime*1.3+phase)*cell.x*.22;"
     " if(kind==17.0){float angle=motionTime*.014;"
-    " vec2 center=vec2(resolution.x*.55,resolution.y*.50);float c=cos(angle),s=sin(angle);"
+    " vec2 center=vec2(resolution.x*.50,resolution.y*.50);float c=cos(angle),s=sin(angle);"
     " vec2 offsetFromCenter=pos-center;"
     " vec2 disk=vec2(dot(offsetFromCenter,vec2(.9781476,.2079117)),dot(offsetFromCenter,vec2(-.2079117,.9781476))*1.90);"
     " disk=mat2(c,s,-s,c)*disk;disk.y/=1.90;"
@@ -201,6 +201,7 @@ void renderer_draw(Renderer *r,const Scene *s,const Settings *options)
     case SCENE_CITY:glClearColor(.009f,.010f,.018f,1);break;
     case SCENE_VOLCANO:glClearColor(.018f,.008f,.010f,1);break;
     case SCENE_AURORA:glClearColor(.005f,.012f,.021f,1);break;
+    case SCENE_SAKURA:glClearColor(.018f,.008f,.017f,1);break;
     default:glClearColor(.009f,.0095f,.014f,1);break;
     }
     glClear(GL_COLOR_BUFFER_BIT);
@@ -218,7 +219,7 @@ void renderer_draw(Renderer *r,const Scene *s,const Settings *options)
     float seasonal_color[3];
     for(int i=0;i<3;i++)seasonal_color[i]=palette[current][i]+(palette[next][i]-palette[current][i])*blend;
     glUniform3fv(r->season_tint,1,seasonal_color);
-    glUniform1f(r->season_mix,options->seasonal?.64f:0);
+    glUniform1f(r->season_mix,options->seasonal&&s->scene_id==SCENE_FOREST?.64f:0);
     glBindVertexArray(r->vao[0]);glDrawArraysInstanced(GL_TRIANGLE_STRIP,0,4,(GLsizei)r->static_count);
     if(r->particle_count){
         glBindVertexArray(r->vao[1]);glBindBuffer(GL_ARRAY_BUFFER,r->vbo[1]);

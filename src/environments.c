@@ -36,7 +36,7 @@ static Sample sample_at(const Grid *grid,int col,int row) {
     p.col=col;p.row=row;
     p.x=((float)col+.5f)*s->cell_width;p.y=((float)row+.5f)*s->cell_height;
     p.u=p.x/s->width;p.v=p.y/s->height;
-    p.world_x=(p.u-.55f)*grid->aspect;p.world_y=p.v-.5f;
+    p.world_x=(p.u-.50f)*grid->aspect;p.world_y=p.v-.5f;
     p.r=scene_cell_noise(col,row,grid->seed);p.q=scene_cell_noise(col,row,grid->seed+17);
     p.n=fractal(p.world_x*9,p.world_y*9,grid->seed);
     return p;
@@ -60,7 +60,7 @@ static bool append_weather(const Grid *grid,int count,bool ember) {
         float q=scene_cell_noise(i,9,grid->seed+796);
         Glyph g={x*s->width,y*s->height,'/',.35f,.54f,.72f,.24f+q*.40f,GLYPH_RAIN,q*2*PI};
         if(ember) {
-            g.x=(.58f+(x-.5f)*.38f)*s->width;g.y=(.20f+y*.66f)*s->height;
+            g.x=(.50f+(x-.5f)*.38f)*s->width;g.y=(.20f+y*.66f)*s->height;
             g.glyph=(float)(unsigned char)".+*o"[i%4];
             g.red=1;g.green=.24f+.55f*q;g.blue=.06f+.10f*q;g.alpha=.42f+.45f*q;g.kind=GLYPH_EMBER;
         }else if(s->scene_id==SCENE_CITY) {
@@ -79,7 +79,7 @@ static float segment_dist(float x,float y,float ax,float ay,float bx,float by) {
 
 static bool tempest_sea(const Grid *grid) {
     Scene *s=grid->scene;const float horizon=.425f;
-    const float bolt[][2]={{.69f,.04f},{.663f,.14f},{.710f,.145f},{.660f,.25f},{.686f,.263f},{.632f,.420f}};
+    const float bolt[][2]={{.519f,.04f},{.492f,.14f},{.539f,.145f},{.489f,.25f},{.515f,.263f},{.461f,.420f}};
     for(int row=0;row<grid->rows;row++)for(int col=0;col<grid->columns;col++){
         Sample p=sample_at(grid,col,row);
         Glyph g={0};bool visible=false;
@@ -110,7 +110,7 @@ static bool tempest_sea(const Grid *grid) {
             float crest=.5f+.5f*cosf(course*2*PI);
             float foam=powf(crest,5.4f);
             float current=fractal(p.u*14,depth*8,grid->seed+31);
-            float reflection=expf(-sq((p.u-.66f)/(.025f+.30f*depth)))*(.3f+.7f*foam);
+            float reflection=expf(-sq((p.u-.50f)/(.025f+.30f*depth)))*(.3f+.7f*foam);
             float density=.10f+.28f*current+.49f*foam;
             if(p.r<density){
                 float light=scene_clamp(.17f+.54f*foam+.30f*reflection+.13f*p.q,0,1);
@@ -218,7 +218,7 @@ static bool veil_nebula(const Grid *grid) {
         float texture=fractal(x*8.4f+warp*2.7f,y*10.4f,grid->seed+11);
         float ridge=fractal(x*20+5,y*20-2,grid->seed+17);
         float dust=smooth(.22f,.52f,texture),bright=envelope*dust*(.48f+.65f*ridge);
-        float core=expf(-sq((x-.04f)/.25f)-sq((a+.01f)/.083f))*.8f;
+        float core=expf(-sq(x/.25f)-sq((a+.01f)/.083f))*.8f;
         float density=scene_clamp(envelope*.09f+bright*.84f+core*.46f,.0f,.91f);
         if(p.r<density){
             float color_mix=.5f+.5f*sinf(x*6-y*5+texture*3);
@@ -271,7 +271,7 @@ static bool ember_caldera(const Grid *grid) {
     Scene *s=grid->scene;
     for(int row=0;row<grid->rows;row++)for(int col=0;col<grid->columns;col++){
         Sample p=sample_at(grid,col,row);
-        float x=(p.u-.58f)*grid->aspect,y=p.v;
+        float x=p.world_x,y=p.v;
         float ridge=fractal(x*12,2.4f,grid->seed+6);
         float slope=volcano_slope(x,ridge);
         float t=scene_clamp((y-.294f)/.55f,0,1);
@@ -329,7 +329,7 @@ static bool polar_lights(const Grid *grid) {
             float thickness=.16f+.05f*sinf(x*11+1.7f);
             float a=(y-center)/thickness,b=(y-center2)/.085f;
             float ray=.45f+.55f*fractal(x*77,y*2,grid->seed+20);
-            float envelope=smooth(.03f,.22f,x)*(1-smooth(.82f,.99f,x));
+            float envelope=smooth(.03f,.20f,x)*(1-smooth(.80f,.97f,x));
             float curtain=expf(-sq((a-.08f)/.80f))*ray*envelope;
             float second=expf(-sq(b/.76f))*(.55f+.45f*p.n)*envelope*.76f;
             float lower=expf(-sq((a-.55f)/.24f))*envelope*.40f;
@@ -351,7 +351,7 @@ static bool polar_lights(const Grid *grid) {
                 g=glyph(grid,&p,foreground?"^/\\.#":"^/\\.:",l*.62f,l*.76f,l,.74f,0,p.q);visible=true;
             }
         }else if(p.r<.17f){
-            float ref=expf(-sq((x-.54f)/.32f))*(1-smooth(.80f,1,y));
+            float ref=expf(-sq((x-.50f)/.32f))*(1-smooth(.80f,1,y));
             float l=.12f+.27f*ref*p.n;
             g=glyph(grid,&p,"-~_.",l*.26f,l*.76f,l*.94f,.49f,GLYPH_REFLECTION,x*11+y*15);visible=true;
         }

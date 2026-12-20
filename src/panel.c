@@ -196,7 +196,7 @@ void panel_sync(Panel *p){
     set_percent(p,0,s->wind);set_percent(p,1,s->glow);set_percent(p,2,s->brightness);set_percent(p,3,s->mouse);
     WCHAR name[128];swprintf(name,128,L"%ls  |  Live preview",scene_name(s->scene));SetWindowTextW(p->preview_label,name);
     static const WCHAR *motion[]={L"Wind strength",L"Spiral motion",L"Wave motion",L"Rain speed",
-        L"Cloud drift",L"Lava and ember flow",L"Ribbon motion"};
+        L"Cloud drift",L"Lava and ember flow",L"Ribbon motion",L"Wind strength"};
     SetWindowTextW(p->slider_label[0],motion[s->scene]);
     sync_history(p);RECT client;GetClientRect(p->window,&client);layout(p,client.right,client.bottom);
 }

@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <wchar.h>
-typedef enum { SCENE_FOREST, SCENE_GALAXY, SCENE_OCEAN, SCENE_CITY, SCENE_NEBULA, SCENE_VOLCANO, SCENE_AURORA, SCENE_COUNT } SceneId;
+typedef enum { SCENE_FOREST, SCENE_GALAXY, SCENE_OCEAN, SCENE_CITY, SCENE_NEBULA, SCENE_VOLCANO, SCENE_AURORA, SCENE_SAKURA, SCENE_COUNT } SceneId;
 const wchar_t *scene_name(int id);
 typedef struct {
     float x,y,glyph;
