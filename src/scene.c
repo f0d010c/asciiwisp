@@ -273,27 +273,38 @@ void scene_set_mouse(Scene *s,float x,float y,float strength){
     s->mouse_x=x;s->mouse_y=y;s->mouse_strength=strength;
 }
 void scene_update(Scene *s,float d,float wind) {
-    s->clock+=d;float h=(float)s->height,scale=h/1080;
+    s->clock+=d;
+    if(!s->particle_count)return;
+    float h=(float)s->height,scale=h/1080;
+    float width=(float)s->width,edge_margin=fminf(h*.12f,width*.15f);
+    // Shared gusts vary with time; individual leaves drift at different speeds.
+    float gust=6+15*sinf(s->clock*.37f)+7*sinf(s->clock*.81f+1.2f);
     for(size_t i=0;i<s->leaf_count;i++){
         Leaf *l=&s->leaves[i];float flutter=sinf(s->clock*(.7f+fabsf(l->spin))+l->phase);
-        float x=(l->x-(float)s->width*.5f)/h;
-        float ground=h*(.875f-terrain(x));
-        float flow=wind*(10+20*sinf(s->clock*.37f-x*9.2f)+9*sinf(s->clock*.81f+1.2f-x*5));
+        float flow=wind*(gust*(.65f+.55f*l->size)+2.5f*l->spin);
         l->age+=d;
         if(l->settled){
-            l->vx*=fmaxf(0,1-d*2.8f);l->x+=l->vx*d*.45f;l->y=ground+(float)s->cell_height*(.70f+.75f*sinf(l->phase));
-            if(l->age>l->rest_duration)reset_leaf(s,l,false);
+            l->vx*=fmaxf(0,1-d*2.8f);l->x+=l->vx*d*.45f;
         }else{
             float mx=l->x-s->mouse_x,my=l->y-s->mouse_y;
             float influence=fmaxf(0,1-sqrtf(mx*mx+my*my)/(h*.10f))*s->mouse_strength;
             l->vx+=(flow+flutter*18-l->vx)*fminf(d*.9f,1)+mx*influence*d*1.8f;
             l->x+=l->vx*d*scale;l->y+=l->vy*d*(.90f+.35f*flutter);
             l->angle+=d*(l->spin+flutter*.40f+wind*.12f);
-            if(l->y>=ground){l->settled=true;l->age=0;l->y=ground;l->angle*=.6f;}
-            if(l->x<0||l->x>(float)s->width||l->y>h+20)reset_leaf(s,l,false);
         }
+        // Query the ground at the updated position, including settled leaves.
+        float ground=h*(.875f-terrain((l->x-width*.5f)/h));
+        if(l->settled){
+            l->y=ground+(float)s->cell_height*(.70f+.75f*sinf(l->phase));
+        }else if(l->y>=ground){
+            l->settled=true;l->age=0;l->y=ground;l->angle*=.6f;
+        }
+        if(l->x<0||l->x>width||l->y>h+20||(l->settled&&l->age>l->rest_duration))
+            reset_leaf(s,l,false);
         float fade=l->settled?scene_clamp((l->rest_duration-l->age)/7,0,1)*.68f:
                  scene_clamp(l->age/1.5f,0,1)*(.78f+.22f*fabsf(flutter));
+        float edge=scene_clamp(fminf(l->x,width-l->x)/edge_margin,0,1);
+        fade*=edge*edge*(3-2*edge);
         s->particle_glyphs[i]=(Glyph){l->x,l->y,(float)l->glyph,l->red,l->green,l->blue,
             fade*l->size,4,l->angle};
     }
