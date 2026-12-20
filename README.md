@@ -16,7 +16,7 @@
     <a href="#performance">Performance</a> ·
     <a href="#architecture">Architecture</a>
   </p>
-  <img src="assets/readme/whispering-grove.png" width="100%" alt="A glowing procedural ASCII tree with drifting leaves under a starry sky">
+  <img src="assets/readme/whispering-grove.webp" width="100%" alt="Animation of a glowing procedural ASCII tree swaying in the wind, with falling leaves and twinkling stars">
 </div>
 
 Glyphscape generates animated environments directly on the Windows desktop, behind the desktop icons. Every scene is built from ASCII glyphs, mathematical functions, seeded procedural generation and GPU shaders. Trees sway in the wind, galaxies rotate, oceans roll and auroras move in real time.
