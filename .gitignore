@@ -1,0 +1,28 @@
+# CMake and Visual Studio output
+/build/
+/build-*/
+**/CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+/.vs/
+*.user
+*.suo
+*.pdb
+*.obj
+*.lib
+*.exe
+*.dll
+
+# Machine-specific launchers and runtime state
+*.lnk
+*.log
+/settings.ini
+/seed_history.txt
+capture_*.bmp
+capture_*.png
+
+# Local editor and OS files
+.vscode/settings.json
+.vscode/ipch/
+Thumbs.db
+.DS_Store
