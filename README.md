@@ -3,7 +3,12 @@
   <h1>Glyphscape</h1>
   <p><strong>A living desktop, drawn one character at a time.</strong></p>
   <p>A native procedural ASCII wallpaper engine for Windows.</p>
-  <p><code>C17</code> · <code>OpenGL 3.3</code> · <code>GLSL</code> · <code>Win32</code></p>
+  <p>
+    <img src="assets/readme/c17.svg" alt="C17" height="28">
+    <img src="assets/readme/opengl.svg" alt="OpenGL 3.3" height="28">
+    <img src="assets/readme/glsl.svg" alt="GLSL" height="28">
+    <img src="assets/readme/win32.svg" alt="Win32" height="28">
+  </p>
   <p>
     <a href="#scenes">Scenes</a> ·
     <a href="#getting-started">Getting started</a> ·
