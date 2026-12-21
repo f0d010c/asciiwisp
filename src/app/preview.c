@@ -171,6 +171,10 @@ void preview_tick(Application *application, double now)
     {
         SetWindowPos(glfwGetWin32Window(application->panel_window), NULL, 0, 0, rect.right,
                      rect.bottom, SWP_NOACTIVATE | SWP_NOZORDER);
+    }
+    if (rect.right != application->panel_scene.width ||
+        rect.bottom != application->panel_scene.height)
+    {
         application->panel_rebuild = true;
     }
     float delta = (float)fmin(.1, now - application->panel_last);

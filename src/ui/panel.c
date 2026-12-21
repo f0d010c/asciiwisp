@@ -306,104 +306,206 @@ static void sync_history(Panel *panel)
     panel->history_seed = s->seed;
 }
 
+enum
+{
+    PANEL_MARGIN = 24,
+    PANEL_GAP = 20,
+    COMPACT_WIDTH = 380,
+    PREVIEW_WIDTH = 1180,
+    FOREST_HEIGHT = 810,
+    OTHER_HEIGHT = 666,
+    MIN_FOREST_HEIGHT = 712,
+    MIN_OTHER_HEIGHT = 596,
+    MIN_PREVIEW_WIDTH = 960
+};
+
+static int min_int(int a, int b)
+{
+    return a < b ? a : b;
+}
+
+static int max_int(int a, int b)
+{
+    return a > b ? a : b;
+}
+
+static RECT window_bounds(int width, int height)
+{
+    RECT rect = { 0, 0, width, height };
+    AdjustWindowRectEx(&rect, WS_OVERLAPPEDWINDOW, FALSE, WS_EX_APPWINDOW);
+    return rect;
+}
+
+static void move_combo(HWND label, HWND combo, int x, int y, int width)
+{
+    MoveWindow(label, x, y, width, 20, TRUE);
+    MoveWindow(combo, x, y + 24, width, 200, TRUE);
+}
+
+static void move_inline_combo(HWND label, HWND combo, int x, int y, int width)
+{
+    int half = (width - PANEL_GAP) / 2;
+    MoveWindow(label, x, y + 5, half, 22, TRUE);
+    MoveWindow(combo, x + half + PANEL_GAP, y, width - half - PANEL_GAP, 210, TRUE);
+}
+
 static void layout(Panel *panel, int width, int height)
 {
-    if (!panel->host || !panel->settings)
+    if (!panel->done || !panel->settings || width <= 0 || height <= 0)
     {
         return;
     }
     bool forest = panel->settings->scene == SCENE_FOREST;
     bool preview = panel->settings->show_preview;
-    int offset = forest ? 0 : -64, lower = forest ? 0 : -144;
+    int form_width = width - 2 * PANEL_MARGIN;
+    if (preview)
+    {
+        form_width = min_int(420, 326 + max_int(0, width - MIN_PREVIEW_WIDTH) / 6);
+    }
+    else
+    {
+        form_width = min_int(720, form_width);
+    }
+    int x = preview ? PANEL_MARGIN : (width - form_width) / 2;
+    int right = x + form_width;
+    int half = (form_width - PANEL_GAP) / 2;
+    int second = x + half + PANEL_GAP;
+    int min_height = forest ? MIN_FOREST_HEIGHT : MIN_OTHER_HEIGHT;
+    int gap = min_int(14, max_int(0, (height - min_height) / (forest ? 12 : 9)));
+
+    MoveWindow(panel->heading, x, 24, form_width - 158, 32, TRUE);
+    MoveWindow(panel->preview_toggle, right - 148, 10, 148, 24, TRUE);
+    MoveWindow(panel->static_toggle, right - 148, 36, 148, 24, TRUE);
     ShowWindow(panel->theme_label, forest ? SW_SHOW : SW_HIDE);
     ShowWindow(panel->theme_combo, forest ? SW_SHOW : SW_HIDE);
     ShowWindow(panel->seasonal, forest ? SW_SHOW : SW_HIDE);
     ShowWindow(panel->cycle_label, forest ? SW_SHOW : SW_HIDE);
     ShowWindow(panel->season_combo, forest ? SW_SHOW : SW_HIDE);
-    MoveWindow(panel->density_label, 24, 196 + offset, 326, 20, TRUE);
-    MoveWindow(panel->density_combo, 24, 221 + offset, 326, 200, TRUE);
-    MoveWindow(panel->fps_label, 24, 260 + offset, 155, 20, TRUE);
-    MoveWindow(panel->fps_combo, 24, 285 + offset, 153, 200, TRUE);
-    MoveWindow(panel->partial_label, 197, 260 + offset, 153, 20, TRUE);
-    MoveWindow(panel->partial_combo, 197, 285 + offset, 153, 200, TRUE);
-    for (int i = 0; i < 4; i++)
+
+    int y = 68;
+    move_combo(panel->scene_label, panel->scene_combo, x, y, form_width);
+    y += 54 + gap;
+    if (forest)
     {
-        int y = 326 + i * 57 + offset;
-        MoveWindow(panel->slider_label[i], 24, y, 239, 20, TRUE);
-        MoveWindow(panel->value[i], 280, y, 70, 20, TRUE);
-        MoveWindow(panel->slider[i], 16, y + 22, 342, 29, TRUE);
+        move_combo(panel->theme_label, panel->theme_combo, x, y, form_width);
+        y += 54 + gap;
     }
-    MoveWindow(panel->startup, 24, 637 + lower, 326, 28, TRUE);
-    MoveWindow(panel->seed_label, 24, 680 + lower, 145, 22, TRUE);
-    MoveWindow(panel->seed_combo, 197, 675 + lower, 153, 210, TRUE);
-    MoveWindow(panel->renderer_label, 24, 715 + lower, 145, 22, TRUE);
-    MoveWindow(panel->renderer_combo, 197, 710 + lower, 153, 200, TRUE);
+    move_combo(panel->density_label, panel->density_combo, x, y, form_width);
+    y += 54 + gap;
+    move_combo(panel->fps_label, panel->fps_combo, x, y, half);
+    move_combo(panel->partial_label, panel->partial_combo, second, y, right - second);
+    y += 54 + gap;
+    for (int i = 0; i < (int)ARRAYSIZE(panel->slider); i++)
+    {
+        MoveWindow(panel->slider_label[i], x, y, form_width - 80, 20, TRUE);
+        MoveWindow(panel->value[i], right - 70, y, 70, 20, TRUE);
+        MoveWindow(panel->slider[i], x - 8, y + 22, form_width + 16, 29, TRUE);
+        y += 51 + gap;
+    }
+    if (forest)
+    {
+        MoveWindow(panel->seasonal, x, y, form_width, 28, TRUE);
+        y += 28 + gap;
+        move_inline_combo(panel->cycle_label, panel->season_combo, x, y, form_width);
+        y += 30 + gap;
+    }
+    MoveWindow(panel->startup, x, y, form_width, 28, TRUE);
+    y += 28 + gap;
+    move_inline_combo(panel->seed_label, panel->seed_combo, x, y, form_width);
+    y += 34 + gap;
+    move_inline_combo(panel->renderer_label, panel->renderer_combo, x, y, form_width);
+
+    int footer_y = height - 58;
     if (preview)
     {
-        int x = 382, w = width - x - 28, h = (w * 9) / 16, max_h = height - 128;
+        int preview_x = right + 32;
+        int available_width = width - preview_x - PANEL_MARGIN;
+        int w = available_width, h = w * 9 / 16;
+        int max_h = height - 168;
         if (h > max_h)
         {
             h = max_h;
-            int new_w = h * 16 / 9;
-            x += (w - new_w) / 2;
-            w = new_w;
+            w = h * 16 / 9;
         }
         if (w >= 80 && h >= 80)
         {
-            MoveWindow(panel->host, x, 68, w, h, TRUE);
-            MoveWindow(panel->preview_label, 382, 36, width - 410, 24, TRUE);
-            MoveWindow(panel->caption, x, 68 + h + 18, w, 24, TRUE);
+            int image_x = preview_x + (available_width - w) / 2;
+            MoveWindow(panel->host, image_x, 68, w, h, TRUE);
+            // Resize the existing preview surface during the native sizing loop.
+            HWND child = GetWindow(panel->host, GW_CHILD);
+            if (child)
+            {
+                SetWindowPos(child, NULL, 0, 0, w, h, SWP_NOACTIVATE | SWP_NOZORDER);
+            }
+            MoveWindow(panel->preview_label, preview_x, 36, available_width, 24, TRUE);
+            MoveWindow(panel->caption, preview_x, 68 + h + 18, available_width, 24, TRUE);
         }
+        MoveWindow(panel->regenerate, x, footer_y, half, 34, TRUE);
+        MoveWindow(panel->presets_button, second, footer_y, right - second, 34, TRUE);
+        MoveWindow(panel->done, width - PANEL_MARGIN - 108, footer_y, 108, 34, TRUE);
+    }
+    else
+    {
+        int button_width = (form_width - 20) / 3;
+        MoveWindow(panel->regenerate, x, footer_y, button_width, 34, TRUE);
+        MoveWindow(panel->presets_button, x + button_width + 10, footer_y, button_width, 34, TRUE);
+        MoveWindow(panel->done, right - button_width, footer_y, button_width, 34, TRUE);
     }
     ShowWindow(panel->host, preview ? SW_SHOW : SW_HIDE);
     ShowWindow(panel->preview_label, preview ? SW_SHOW : SW_HIDE);
     ShowWindow(panel->caption, preview ? SW_SHOW : SW_HIDE);
-    if (preview)
-    {
-        MoveWindow(panel->regenerate, 24, height - 58, 153, 34, TRUE);
-        MoveWindow(panel->presets_button, 197, height - 58, 153, 34, TRUE);
-        MoveWindow(panel->done, width - 132, height - 58, 108, 34, TRUE);
-    }
-    else
-    {
-        MoveWindow(panel->regenerate, 24, height - 58, 103, 34, TRUE);
-        MoveWindow(panel->presets_button, 136, height - 58, 103, 34, TRUE);
-        MoveWindow(panel->done, 248, height - 58, 102, 34, TRUE);
-    }
 }
 
+// Keep manually chosen widths for the compact and preview layouts during this session.
 static void resize_mode(Panel *panel)
 {
     bool forest = panel->settings->scene == SCENE_FOREST;
-    int width = panel->settings->show_preview ? 1180 : 380, height = forest ? 810 : 666;
-    RECT rect = { 0, 0, width, height };
-    AdjustWindowRectEx(&rect, WS_OVERLAPPEDWINDOW, FALSE, WS_EX_APPWINDOW);
+    bool preview = panel->settings->show_preview;
+    if (forest == panel->layout_forest && preview == panel->layout_preview)
+    {
+        return;
+    }
+    RECT client;
+    GetClientRect(panel->window, &client);
+    int width = client.right;
+    int height = client.bottom;
+    bool maximized = IsZoomed(panel->window);
+    if (preview != panel->layout_preview)
+    {
+        if (!maximized)
+        {
+            if (panel->layout_preview)
+            {
+                panel->preview_width = width;
+            }
+            else
+            {
+                panel->compact_width = width;
+            }
+        }
+        width = preview ? panel->preview_width : panel->compact_width;
+    }
+    if (forest != panel->layout_forest)
+    {
+        height += forest ? FOREST_HEIGHT - OTHER_HEIGHT : OTHER_HEIGHT - FOREST_HEIGHT;
+    }
+    panel->layout_forest = forest;
+    panel->layout_preview = preview;
+    if (maximized)
+    {
+        return;
+    }
+    width = max_int(width, preview ? MIN_PREVIEW_WIDTH : COMPACT_WIDTH);
+    height = max_int(height, forest ? MIN_FOREST_HEIGHT : MIN_OTHER_HEIGHT);
+    RECT rect = window_bounds(width, height);
     RECT old;
     GetWindowRect(panel->window, &old);
     MONITORINFO info = { sizeof info };
     GetMonitorInfoW(MonitorFromWindow(panel->window, MONITOR_DEFAULTTONEAREST), &info);
-    int w = rect.right - rect.left, h = rect.bottom - rect.top;
-    int x = old.left, y = old.top;
-    if (x + w > info.rcWork.right)
-    {
-        x = info.rcWork.right - w;
-    }
-    if (y + h > info.rcWork.bottom)
-    {
-        y = info.rcWork.bottom - h;
-    }
-    if (x < info.rcWork.left)
-    {
-        x = info.rcWork.left;
-    }
-    if (y < info.rcWork.top)
-    {
-        y = info.rcWork.top;
-    }
-    if (IsZoomed(panel->window))
-    {
-        ShowWindow(panel->window, SW_RESTORE);
-    }
+    int w = min_int(rect.right - rect.left, info.rcWork.right - info.rcWork.left);
+    int h = min_int(rect.bottom - rect.top, info.rcWork.bottom - info.rcWork.top);
+    int x = max_int(info.rcWork.left, min_int(old.left, info.rcWork.right - w));
+    int y = max_int(info.rcWork.top, min_int(old.top, info.rcWork.bottom - h));
     SetWindowPos(panel->window, NULL, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
@@ -414,6 +516,7 @@ void panel_sync(Panel *panel)
         return;
     }
     Settings *s = panel->settings;
+    resize_mode(panel);
     SendMessageW(panel->scene_combo, CB_SETCURSEL, s->scene, 0);
     SendMessageW(panel->theme_combo, CB_SETCURSEL, s->theme, 0);
     int density = settings_density_index(s);
@@ -477,7 +580,6 @@ static void change_combo(Panel *panel, int id, HWND control)
             {
                 settings_select_scene(s, choice);
                 panel->rebuild = true;
-                resize_mode(panel);
             }
             break;
         case CONTROL_THEME:
@@ -645,7 +747,6 @@ static void preset_dialog(Panel *panel, bool save)
             panel->changed = true;
             panel->rebuild = true;
             panel->history_scene = -1;
-            resize_mode(panel);
             panel_sync(panel);
         }
         else
@@ -699,12 +800,18 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
         case WM_GETMINMAXINFO:
         {
             MINMAXINFO *mi = (MINMAXINFO *)lp;
-            mi->ptMinTrackSize.x = panel->settings->show_preview ? 990 : 394;
-            mi->ptMinTrackSize.y = panel->settings->scene == SCENE_FOREST ? 840 : 690;
+            RECT minimum = window_bounds(
+                panel->settings->show_preview ? MIN_PREVIEW_WIDTH : COMPACT_WIDTH,
+                panel->settings->scene == SCENE_FOREST ? MIN_FOREST_HEIGHT : MIN_OTHER_HEIGHT);
+            mi->ptMinTrackSize.x = minimum.right - minimum.left;
+            mi->ptMinTrackSize.y = minimum.bottom - minimum.top;
             return 0;
         }
         case WM_SIZE:
-            layout(panel, LOWORD(lp), HIWORD(lp));
+            if (wp != SIZE_MINIMIZED)
+            {
+                layout(panel, LOWORD(lp), HIWORD(lp));
+            }
             return 0;
         case WM_ERASEBKGND:
         {
@@ -800,7 +907,6 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
                         panel->settings->show_preview =
                             SendMessageW((HWND)lp, BM_GETCHECK, 0, 0) == BST_CHECKED;
                         panel->changed = true;
-                        resize_mode(panel);
                         panel_sync(panel);
                         return 0;
                     case CONTROL_DONE:
@@ -835,6 +941,10 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     }
     ZeroMemory(panel, sizeof *panel);
     panel->settings = settings;
+    panel->layout_forest = settings->scene == SCENE_FOREST;
+    panel->layout_preview = settings->show_preview;
+    panel->compact_width = COMPACT_WIDTH;
+    panel->preview_width = PREVIEW_WIDTH;
     panel->history_scene = -1;
     panel->requested_renderer = RENDERER_BACKEND_NONE;
     INITCOMMONCONTROLSEX init = { sizeof init, ICC_BAR_CLASSES | ICC_STANDARD_CLASSES };
@@ -859,9 +969,8 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
         panel_close(panel);
         return false;
     }
-    RECT rect = { 0, 0, settings->show_preview ? 1180 : 380,
-                  settings->scene == SCENE_FOREST ? 810 : 666 };
-    AdjustWindowRectEx(&rect, WS_OVERLAPPEDWINDOW, FALSE, WS_EX_APPWINDOW);
+    RECT rect = window_bounds(settings->show_preview ? PREVIEW_WIDTH : COMPACT_WIDTH,
+                              settings->scene == SCENE_FOREST ? FOREST_HEIGHT : OTHER_HEIGHT);
     panel->window = CreateWindowExW(WS_EX_APPWINDOW, L"AsciiWallpaperSettings",
                                     L"AsciiWisp | Settings", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                     CW_USEDEFAULT, CW_USEDEFAULT, rect.right - rect.left,
@@ -873,8 +982,8 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     }
     BOOL dark = TRUE;
     DwmSetWindowAttribute(panel->window, 20, &dark, sizeof dark);
-    HWND heading = label(panel, L"Appearance", 24, 24, 171, 32);
-    SendMessageW(heading, WM_SETFONT, (WPARAM)panel->title_font, TRUE);
+    panel->heading = label(panel, L"Appearance", 24, 24, 171, 32);
+    SendMessageW(panel->heading, WM_SETFONT, (WPARAM)panel->title_font, TRUE);
     panel->preview_toggle = checkbox(panel, L"Live preview", 202, 10, 148, 24, CONTROL_PREVIEW);
     panel->static_toggle = checkbox(panel, L"Static mode", 202, 36, 148, 24, CONTROL_STATIC);
     panel->preview_label = label(panel, L"Live preview", 382, 36, 744, 24);
@@ -894,7 +1003,7 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     {
         renderers[i] = renderer_backend_name((RendererBackend)i);
     }
-    label(panel, L"Scene", 24, 68, 326, 20);
+    panel->scene_label = label(panel, L"Scene", 24, 68, 326, 20);
     panel->scene_combo = combo(panel, 24, 93, 326, CONTROL_SCENE, scenes, SCENE_COUNT);
     panel->theme_label = label(panel, L"Forest palette", 24, 132, 326, 20);
     panel->theme_combo = combo(panel, 24, 157, 326, CONTROL_THEME, themes, 3);
@@ -939,9 +1048,6 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     panel->regenerate = button(panel, L"Regenerate", 24, 652, 103, 34, CONTROL_REGEN);
     panel->presets_button = button(panel, L"Presets...", 136, 652, 103, 34, CONTROL_PRESETS);
     panel->done = button(panel, L"Done", 964, 652, 108, 34, CONTROL_DONE);
-    RECT client;
-    GetClientRect(panel->window, &client);
-    layout(panel, client.right, client.bottom);
     panel_sync(panel);
     ShowWindow(panel->window, SW_SHOW);
     UpdateWindow(panel->window);

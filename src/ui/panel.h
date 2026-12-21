@@ -9,6 +9,8 @@ typedef struct
 {
     HWND window;
     HWND host;
+    HWND heading;
+    HWND scene_label;
     HWND scene_combo;
     HWND theme_combo;
     HWND density_combo;
@@ -29,7 +31,6 @@ typedef struct
     HWND fps_label;
     HWND partial_label;
     HWND cycle_label;
-    HWND startup_label;
     HWND seed_label;
     HWND seed_combo;
     HWND preview_toggle;
@@ -47,6 +48,10 @@ typedef struct
     bool changed;
     bool rebuild;
     bool close_requested;
+    bool layout_forest;
+    bool layout_preview;
+    int compact_width;
+    int preview_width;
     RendererBackend requested_renderer;
     int history_scene;
     uint32_t history_seed;
