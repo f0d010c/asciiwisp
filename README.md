@@ -1,8 +1,7 @@
 <div align="center">
   <img src="assets/readme/asciiwisp.png" width="72" alt="AsciiWisp icon">
   <h1>AsciiWisp</h1>
-  <p><strong>A living desktop, drawn one character at a time.</strong></p>
-  <p>A native procedural ASCII wallpaper engine for Windows.</p>
+  <p><strong>A native procedural ASCII wallpaper engine for Windows.</strong></p>
   <p><a href="https://github.com/f0d010c/asciiwisp/releases/latest"><strong>Download for Windows</strong></a></p>
   <p>
     <img src="assets/readme/c17.svg" alt="C17" height="28">
