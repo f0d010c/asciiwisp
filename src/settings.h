@@ -13,7 +13,7 @@ typedef struct {
     WCHAR path[MAX_PATH];
 } Settings;
 void settings_load(Settings *);
-void settings_save(const Settings *);
+bool settings_save(const Settings *);
 bool settings_save_preset(const Settings *,const WCHAR *path);
 bool settings_load_preset(Settings *,const WCHAR *path);
 void settings_presets_dir(WCHAR path[MAX_PATH]);

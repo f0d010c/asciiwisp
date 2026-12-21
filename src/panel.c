@@ -24,6 +24,7 @@
 #define CONTROL_PRESETS 2028
 #define PRESET_SAVE 2029
 #define PRESET_LOAD 2030
+#define CONTROL_RENDERER 2031
 
 static const WCHAR *labels[]={L"Wind strength",L"Glyph glow",L"Brightness",L"Cursor influence"};
 static const int fps_values[]={30,60,120,180};
@@ -142,6 +143,7 @@ static void layout(Panel *p,int width,int height){
         MoveWindow(p->value[i],280,y,70,20,TRUE);MoveWindow(p->slider[i],16,y+22,342,29,TRUE);}
     MoveWindow(p->startup,24,637+lower,326,28,TRUE);
     MoveWindow(p->seed_label,24,680+lower,145,22,TRUE);MoveWindow(p->seed_combo,197,675+lower,153,210,TRUE);
+    MoveWindow(p->renderer_label,24,715+lower,145,22,TRUE);MoveWindow(p->renderer_combo,197,710+lower,153,200,TRUE);
     if(preview){
         int x=382,w=width-x-28,h=(w*9)/16,max_h=height-128;
         if(h>max_h){h=max_h;int new_w=h*16/9;x+=(w-new_w)/2;w=new_w;}
@@ -193,6 +195,9 @@ void panel_sync(Panel *p){
     SendMessageW(p->startup,BM_SETCHECK,settings_startup_enabled()?BST_CHECKED:BST_UNCHECKED,0);
     SendMessageW(p->preview_toggle,BM_SETCHECK,s->show_preview?BST_CHECKED:BST_UNCHECKED,0);
     SendMessageW(p->static_toggle,BM_SETCHECK,s->static_mode?BST_CHECKED:BST_UNCHECKED,0);
+    RendererBackend current=renderer_backend_current();WCHAR other[MAX_PATH];
+    SendMessageW(p->renderer_combo,CB_SETCURSEL,current,0);
+    EnableWindow(p->renderer_combo,renderer_backend_path(current==RENDERER_BACKEND_OPENGL?RENDERER_BACKEND_D3D11:RENDERER_BACKEND_OPENGL,other));
     set_percent(p,0,s->wind);set_percent(p,1,s->glow);set_percent(p,2,s->brightness);set_percent(p,3,s->mouse);
     WCHAR name[128];swprintf(name,128,L"%ls  |  Live preview",scene_name(s->scene));SetWindowTextW(p->preview_label,name);
     static const WCHAR *motion[]={L"Wind strength",L"Spiral motion",L"Wave motion",L"Rain speed",
@@ -203,6 +208,11 @@ void panel_sync(Panel *p){
 static void change_combo(Panel *p,int id){
     Settings *s=p->settings;int choice=0;
     switch(id){
+    case CONTROL_RENDERER:
+        choice=(int)SendMessageW(p->renderer_combo,CB_GETCURSEL,0,0);
+        if(choice>=0&&choice<RENDERER_BACKEND_COUNT&&(RendererBackend)choice!=renderer_backend_current())
+            p->requested_renderer=(RendererBackend)choice;
+        return;
     case CONTROL_SCENE:
         choice=(int)SendMessageW(p->scene_combo,CB_GETCURSEL,0,0);
         if(choice>=0&&choice<SCENE_COUNT){settings_select_scene(s,choice);p->rebuild=true;resize_mode(p);}break;
@@ -374,7 +384,7 @@ static LRESULT CALLBACK panel_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
 }
 bool panel_open(Panel *p,Settings *settings,HINSTANCE instance){
     if(p->window){ShowWindow(p->window,SW_SHOW);SetForegroundWindow(p->window);return true;}
-    ZeroMemory(p,sizeof *p);p->settings=settings;p->history_scene=-1;
+    ZeroMemory(p,sizeof *p);p->settings=settings;p->history_scene=-1;p->requested_renderer=RENDERER_BACKEND_NONE;
     INITCOMMONCONTROLSEX init={sizeof init,ICC_BAR_CLASSES|ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&init);
     p->background=CreateSolidBrush(RGB(21,24,30));
@@ -401,6 +411,7 @@ bool panel_open(Panel *p,Settings *settings,HINSTANCE instance){
     const WCHAR *scenes[SCENE_COUNT];for(int i=0;i<SCENE_COUNT;i++)scenes[i]=scene_name(i);
     const WCHAR *themes[]={L"Autumn gold",L"Emerald",L"Moonlight"};
     const WCHAR *density[]={L"Fine characters",L"Normal characters",L"Large characters"};
+    const WCHAR *renderers[]={L"OpenGL 3.3",L"Direct3D 11"};
     const WCHAR *fps[]={L"30 FPS",L"60 FPS",L"120 FPS",L"180 FPS"};
     const WCHAR *partial[]={L"15 FPS",L"30 FPS",L"60 FPS",L"90 FPS"};
     const WCHAR *season[]={L"5 minutes",L"20 minutes",L"60 minutes"};
@@ -424,6 +435,8 @@ bool panel_open(Panel *p,Settings *settings,HINSTANCE instance){
     p->startup=make_control(p,L"BUTTON",L"Launch when Windows starts",BS_AUTOCHECKBOX|WS_TABSTOP,24,637,326,28,CONTROL_STARTUP);
     SetWindowSubclass(p->startup,checkbox_proc,2,(DWORD_PTR)p);
     p->seed_label=label(p,L"Saved seeds",24,680,145,24);p->seed_combo=combo(p,197,675,153,CONTROL_SEED,NULL,0);
+    p->renderer_label=label(p,L"Renderer",24,715,145,22);
+    p->renderer_combo=combo(p,197,710,153,CONTROL_RENDERER,renderers,RENDERER_BACKEND_COUNT);
     p->host=make_control(p,L"STATIC",L"",SS_BLACKRECT|WS_CLIPCHILDREN|WS_CLIPSIBLINGS,382,68,744,420,0);
     p->caption=label(p,L"Changes apply live and are saved automatically.",382,578,650,24);
     p->regenerate=make_control(p,L"BUTTON",L"Regenerate",BS_OWNERDRAW|WS_TABSTOP,24,652,103,34,CONTROL_REGEN);

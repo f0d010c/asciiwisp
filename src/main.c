@@ -14,6 +14,7 @@
 #include "settings.h"
 #include "scene.h"
 #include "renderer.h"
+#include "renderer_backend.h"
 #include "desktop.h"
 #include "panel.h"
 #include "resource.h"
@@ -39,6 +40,8 @@
 #define ID_SOFT 115
 #define ID_SETTINGS 116
 #define ID_FPS30 117
+#define ID_RENDERER_OPENGL 118
+#define ID_RENDERER_D3D11 119
 #define ID_SCENE_BASE 300
 
 typedef struct {
@@ -61,6 +64,8 @@ typedef struct {
     double panel_next,panel_last,settings_changed;
     double resize_time;
     bool emergency_hotkey;
+    RendererBackend switch_to,fallback_renderer;
+    bool switch_open_settings;
     int width,height;
     double fps;
     int profile_seconds;
@@ -86,14 +91,30 @@ static void tray_add(Application *a){
 static void tray_tip(Application *a,const WCHAR *state){
     if(!a->tray_added)return;
     a->icon.uFlags=NIF_TIP;
-    swprintf(a->icon.szTip,128,L"Glyphscape | %ls | %ls",
-        scene_name(a->settings.scene),state);
+    swprintf(a->icon.szTip,128,L"Glyphscape | %ls | %ls | %ls",
+        renderer_backend_name(renderer_backend_current()),scene_name(a->settings.scene),state);
     Shell_NotifyIconW(NIM_MODIFY,&a->icon);
+}
+static bool request_renderer(Application *a,RendererBackend backend,bool open_settings){
+    if(backend==renderer_backend_current())return false;
+    WCHAR path[MAX_PATH];
+    if(!renderer_backend_path(backend,path)){
+        MessageBoxW(a->panel.window?a->panel.window:a->controller,L"The selected renderer executable is missing.",L"Glyphscape",MB_ICONWARNING);
+        return false;
+    }
+    if(!settings_save(&a->settings)){
+        MessageBoxW(a->panel.window?a->panel.window:a->controller,L"Unable to save settings before switching renderers.",L"Glyphscape",MB_ICONWARNING);
+        return false;
+    }
+    a->settings_dirty=false;a->switch_to=backend;a->switch_open_settings=open_settings;a->running=false;
+    return true;
 }
 static void tray_command(Application *a,UINT id){
     if(id>=ID_SCENE_BASE&&id<ID_SCENE_BASE+SCENE_COUNT){settings_select_scene(&a->settings,(int)(id-ID_SCENE_BASE));a->rebuild=true;settings_save(&a->settings);if(a->panel.window){a->panel_rebuild=true;panel_sync(&a->panel);}return;}
     switch(id){
     case ID_SETTINGS:a->panel_requested=true;return;
+    case ID_RENDERER_OPENGL:request_renderer(a,RENDERER_BACKEND_OPENGL,a->panel.window!=NULL);return;
+    case ID_RENDERER_D3D11:request_renderer(a,RENDERER_BACKEND_D3D11,a->panel.window!=NULL);return;
     case ID_PAUSE:a->settings.static_mode=!a->settings.static_mode;a->redraw_requested=true;a->panel_redraw=true;break;
     case ID_FOREST:settings_select_scene(&a->settings,SCENE_FOREST);a->rebuild=true;break;
     case ID_COSMOS:settings_select_scene(&a->settings,SCENE_GALAXY);a->rebuild=true;break;
@@ -118,9 +139,15 @@ static void tray_command(Application *a,UINT id){
     settings_save(&a->settings);
 }
 static void popup_menu(Application *a){
-    HMENU menu=CreatePopupMenu(),themes=CreatePopupMenu(),rates=CreatePopupMenu(),density=CreatePopupMenu(),scenes=CreatePopupMenu();
-    if(!menu||!themes||!rates||!density||!scenes){if(menu)DestroyMenu(menu);if(themes)DestroyMenu(themes);if(rates)DestroyMenu(rates);if(density)DestroyMenu(density);if(scenes)DestroyMenu(scenes);return;}
+    HMENU menu=CreatePopupMenu(),themes=CreatePopupMenu(),rates=CreatePopupMenu(),density=CreatePopupMenu(),scenes=CreatePopupMenu(),renderers=CreatePopupMenu();
+    if(!menu||!themes||!rates||!density||!scenes||!renderers){if(menu)DestroyMenu(menu);if(themes)DestroyMenu(themes);if(rates)DestroyMenu(rates);if(density)DestroyMenu(density);if(scenes)DestroyMenu(scenes);if(renderers)DestroyMenu(renderers);return;}
     AppendMenuW(menu,MF_STRING,ID_SETTINGS,L"Settings...");
+    WCHAR path[MAX_PATH];
+    AppendMenuW(renderers,MF_STRING|(renderer_backend_path(RENDERER_BACKEND_OPENGL,path)?0:MF_GRAYED),ID_RENDERER_OPENGL,L"OpenGL 3.3");
+    AppendMenuW(renderers,MF_STRING|(renderer_backend_path(RENDERER_BACKEND_D3D11,path)?0:MF_GRAYED),ID_RENDERER_D3D11,L"Direct3D 11");
+    CheckMenuRadioItem(renderers,ID_RENDERER_OPENGL,ID_RENDERER_D3D11,
+        renderer_backend_current()==RENDERER_BACKEND_D3D11?ID_RENDERER_D3D11:ID_RENDERER_OPENGL,MF_BYCOMMAND);
+    AppendMenuW(menu,MF_POPUP,(UINT_PTR)renderers,L"Renderer");
     AppendMenuW(menu,MF_STRING,ID_PAUSE,a->settings.static_mode?L"Resume animation":L"Static wallpaper");
     AppendMenuW(menu,MF_SEPARATOR,0,NULL);
     for(int i=0;i<SCENE_COUNT;i++)AppendMenuW(scenes,MF_STRING|(a->settings.scene==i?MF_CHECKED:0),ID_SCENE_BASE+i,scene_name(i));
@@ -276,6 +303,11 @@ static void tick_panel(Application *a,double now){
         if(!panel_open(&a->panel,&a->settings,a->instance))log_message("Could not open settings.");
     }
     if(!a->panel.window)return;
+    if(a->panel.requested_renderer!=RENDERER_BACKEND_NONE){
+        RendererBackend requested=a->panel.requested_renderer;a->panel.requested_renderer=RENDERER_BACKEND_NONE;
+        if(request_renderer(a,requested,true))return;
+        panel_sync(&a->panel);
+    }
     if(a->panel.close_requested){
         close_panel_preview(a);
         if(a->settings_dirty){settings_save(&a->settings);a->settings_dirty=false;}
@@ -369,6 +401,9 @@ static int run(Application *a,HINSTANCE instance){
     SendMessageW(native,WM_SETICON,ICON_BIG,(LPARAM)icon);SendMessageW(native,WM_SETICON,ICON_SMALL,(LPARAM)icon);
     if(!a->preview){
         if(!desktop_attach(&a->desktop,native)){
+            if(a->fallback_renderer!=RENDERER_BACKEND_NONE){
+                log_message("Desktop attachment failed during renderer switch.");glfwDestroyWindow(a->window);glfwTerminate();return 1;
+            }
             log_message("Desktop attachment unavailable; opening fallback preview.");
             a->preview=true;glfwSetWindowAttrib(a->window,GLFW_DECORATED,GLFW_TRUE);glfwSetWindowSize(a->window,1280,800);
             glfwSetWindowPos(a->window,100,100);
@@ -384,6 +419,7 @@ static int run(Application *a,HINSTANCE instance){
     bool failed=!renderer_draw(&a->renderer,&a->scene,&a->settings);
     if(!failed&&a->capture&&a->settings.static_mode)capture_frame(a);
     if(failed||!renderer_present(&a->renderer)){failed=true;a->running=false;log_message("Initial frame presentation failed.");}
+    if(!failed&&!a->preview&&!renderer_backend_save_preference(renderer_backend_current()))log_message("Unable to save renderer preference.");
     a->redraw_requested=false;
     HANDLE timer=create_timer();
     double begin=glfwGetTime(),last_frame=begin,next_frame=begin,last_check=-1,last_report=begin;
@@ -395,6 +431,7 @@ static int run(Application *a,HINSTANCE instance){
         glfwPollEvents();double now=glfwGetTime();
         if(!a->running)break;
         tick_panel(a,now);
+        if(!a->running)break;
         if(a->profile_seconds>0&&now-begin>=(double)a->profile_seconds)break;
         if(now-last_check>=.25||last_check<0){
             bool safe=desktop_maintain(&a->desktop,native);
@@ -469,8 +506,31 @@ static int run(Application *a,HINSTANCE instance){
     glfwDestroyWindow(a->window);glfwTerminate();return failed?1:0;
 }
 
+static RendererBackend renderer_argument(const char *command,const char *prefix){
+    const char *value=strstr(command,prefix);if(!value)return RENDERER_BACKEND_NONE;
+    value+=strlen(prefix);
+    if(!strncmp(value,"opengl",6)&&(value[6]==0||value[6]==' '||value[6]=='\t'))return RENDERER_BACKEND_OPENGL;
+    if(!strncmp(value,"d3d11",5)&&(value[5]==0||value[5]==' '||value[5]=='\t'))return RENDERER_BACKEND_D3D11;
+    return RENDERER_BACKEND_NONE;
+}
+static bool launch_renderer(RendererBackend backend,RendererBackend fallback,bool preview,bool capture,bool open_settings,int profile,int scene){
+    WCHAR path[MAX_PATH],directory[MAX_PATH],command[MAX_PATH+256],option[64];
+    if(!renderer_backend_path(backend,path))return false;
+    settings_exe_dir(directory);
+    swprintf_s(command,MAX_PATH+256,L"\"%ls\" --renderer=%ls %ls%ls%ls",path,renderer_backend_argument(backend),
+        preview?L"--preview":L"--wallpaper",capture?L" --capture":L"",open_settings?L" --settings":L"");
+    if(profile>0){swprintf_s(option,64,L" --profile=%d",profile);wcscat_s(command,MAX_PATH+256,option);}
+    if(scene>=0){swprintf_s(option,64,L" --scene=%d",scene);wcscat_s(command,MAX_PATH+256,option);}
+    if(fallback!=RENDERER_BACKEND_NONE){swprintf_s(option,64,L" --fallback-renderer=%ls",renderer_backend_argument(fallback));wcscat_s(command,MAX_PATH+256,option);}
+    STARTUPINFOW startup={0};startup.cb=sizeof startup;
+    PROCESS_INFORMATION process={0};
+    if(!CreateProcessW(path,command,NULL,NULL,FALSE,0,NULL,directory,&startup,&process))return false;
+    CloseHandle(process.hThread);CloseHandle(process.hProcess);return true;
+}
+
 int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command,int show){
     Application a={0};app=&a;a.running=true;a.display_on=true;a.instance=instance;
+    a.switch_to=RENDERER_BACKEND_NONE;
     if(strstr(command,"--stop")){HWND controller=FindWindowW(L"DesktopWallpaperController",L"ASCII Wallpaper Controller");if(controller)PostMessageW(controller,WM_CLOSE,0,0);return 0;}
     a.panel_requested=strstr(command,"--settings")!=NULL;
     a.capture=strstr(command,"--capture")!=NULL;
@@ -478,6 +538,20 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command,int show)
     const char *profile=strstr(command,"--profile=");
     if(profile)a.profile_seconds=atoi(profile+10);
     if(a.capture&&a.profile_seconds<=0)a.profile_seconds=2;
+    const char *selected_scene=strstr(command,"--scene=");
+    int scene=selected_scene?atoi(selected_scene+8):-1;
+    if(scene<0||scene>=SCENE_COUNT)scene=-1;
+    bool original_preview=a.preview;
+    RendererBackend current=renderer_backend_current();
+    RendererBackend requested=renderer_argument(command,"--renderer=");
+    a.fallback_renderer=renderer_argument(command,"--fallback-renderer=");
+    if(a.fallback_renderer==current)a.fallback_renderer=RENDERER_BACKEND_NONE;
+    RendererBackend desired=requested!=RENDERER_BACKEND_NONE?requested:(a.preview?current:renderer_backend_preference());
+    if(desired!=current){
+        if(launch_renderer(desired,current,a.preview,a.capture,a.panel_requested,a.profile_seconds,scene))return 0;
+        if(!profile&&requested!=RENDERER_BACKEND_NONE)
+            MessageBoxW(NULL,L"Unable to launch the selected renderer. Starting the available renderer instead.",L"Glyphscape",MB_ICONWARNING);
+    }
     HANDLE singleton=NULL;
     if(!a.preview){singleton=CreateMutexW(NULL,FALSE,L"Local\\AsciiWallpaperEngine");if(!singleton||GetLastError()==ERROR_ALREADY_EXISTS){
         if(singleton)CloseHandle(singleton);
@@ -485,11 +559,20 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command,int show)
         if(a.panel_requested&&controller)PostMessageW(controller,OPEN_SETTINGS_MESSAGE,0,0);
         else MessageBoxW(NULL,L"The wallpaper is already running. Use the tray icon to control it.",L"Glyphscape",MB_OK);return 0;}}
     settings_load(&a.settings);if(GetFileAttributesW(a.settings.path)==INVALID_FILE_ATTRIBUTES)settings_save(&a.settings);
-    const char *selected_scene=strstr(command,"--scene=");
-    if(selected_scene){int desired=atoi(selected_scene+8);if(desired>=0&&desired<SCENE_COUNT)settings_select_scene(&a.settings,desired);}
+    if(scene>=0)settings_select_scene(&a.settings,scene);
     WCHAR path[MAX_PATH];settings_exe_dir(path);wcscat_s(path,MAX_PATH,a.preview?L"\\preview.log":L"\\engine.log");
     a.log=_wfopen(path,L"w");int result=run(&a,instance);
     if(a.log)fclose(a.log);if(singleton)CloseHandle(singleton);
+    if(a.switch_to!=RENDERER_BACKEND_NONE){
+        if(launch_renderer(a.switch_to,current,original_preview,a.capture,a.switch_open_settings,a.profile_seconds,-1))return 0;
+        bool restored=launch_renderer(current,RENDERER_BACKEND_NONE,original_preview,a.capture,a.switch_open_settings,a.profile_seconds,-1);
+        if(!profile)MessageBoxW(NULL,restored?L"Unable to switch renderers. The previous renderer was restarted.":L"Unable to switch renderers or restart the previous renderer.",L"Glyphscape",MB_ICONWARNING);
+        return restored?0:1;
+    }
+    if(result!=0&&a.fallback_renderer!=RENDERER_BACKEND_NONE){
+        bool restored=launch_renderer(a.fallback_renderer,RENDERER_BACKEND_NONE,original_preview,a.capture,strstr(command,"--settings")!=NULL,a.profile_seconds,-1);
+        if(restored){if(!profile)MessageBoxW(NULL,L"The selected renderer failed to initialize. The previous renderer was restarted.",L"Glyphscape",MB_ICONWARNING);return 0;}
+    }
     if(result!=0&&!profile)MessageBoxW(NULL,L"Unable to initialize the wallpaper. See engine.log or preview.log beside the executable.",L"Glyphscape",MB_ICONERROR);
     return result;
 }

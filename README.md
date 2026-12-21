@@ -107,11 +107,14 @@ cmake --build build --config Release --parallel
 
 Glyphscape attaches to the primary desktop behind its icons and adds a golden tree icon to the system tray.
 
-The build produces a second executable, `AsciiWallpaperD3D11.exe`, for the same scenes and settings using the Direct3D 11 renderer. To switch between renderers, exit the running wallpaper first and launch the other executable.
+The build produces a second executable, `AsciiWallpaperD3D11.exe`, for the same scenes and settings using the Direct3D 11 renderer. With both executables in the same folder, choose **Renderer** in Settings or the tray menu. Glyphscape restarts with the selected renderer and remembers the selection for future launches.
+
+You can also select a renderer when launching from the command line.
 
 ~~~powershell
 .\build\Release\AsciiWallpaper.exe --stop
-.\build\Release\AsciiWallpaperD3D11.exe --wallpaper
+.\build\Release\AsciiWallpaper.exe --wallpaper --renderer=d3d11
+# For OpenGL, use --renderer=opengl instead.
 ~~~
 
 | Action | How |

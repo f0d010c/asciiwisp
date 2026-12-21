@@ -11,7 +11,7 @@ FetchContent_Declare(glfw GIT_REPOSITORY https://github.com/glfw/glfw.git GIT_TA
 FetchContent_MakeAvailable(glfw)
 add_library(glad STATIC external/glad/src/gl.c)
 target_include_directories(glad PUBLIC external/glad/include)
-set(GLYPHSCAPE_SOURCES src/main.c src/render_common.c src/scene.c src/environments.c src/desktop.c src/settings.c src/panel.c assets/app.rc)
+set(GLYPHSCAPE_SOURCES src/main.c src/render_common.c src/renderer_backend.c src/scene.c src/environments.c src/desktop.c src/settings.c src/panel.c assets/app.rc)
 add_executable(AsciiWallpaper WIN32 ${GLYPHSCAPE_SOURCES} src/renderer.c)
 add_executable(AsciiWallpaperD3D11 WIN32 ${GLYPHSCAPE_SOURCES} src/renderer_d3d11.c)
 foreach(target AsciiWallpaper AsciiWallpaperD3D11)

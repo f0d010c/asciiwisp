@@ -102,7 +102,7 @@ static bool write_values(const Settings *s,const WCHAR *path){
     ok &= WritePrivateProfileStringW(L"wallpaper",L"seed",seed,path)!=0;
     return ok;
 }
-void settings_save(const Settings *s){(void)write_values(s,s->path);}
+bool settings_save(const Settings *s){return write_values(s,s->path);}
 bool settings_save_preset(const Settings *s,const WCHAR *path){
     if(!path||!*path)return false;
     bool ok=write_values(s,path);
