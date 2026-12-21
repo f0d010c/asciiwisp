@@ -12,12 +12,11 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "FileVersion", "1.0.0"
+            VALUE "FileDescription", "AsciiWisp"
 #ifdef ASCIIWISP_D3D11
-            VALUE "FileDescription", "AsciiWisp - Direct3D 11 ASCII Wallpaper"
             VALUE "InternalName", "AsciiWispD3D11"
             VALUE "OriginalFilename", "AsciiWispD3D11.exe"
 #else
-            VALUE "FileDescription", "AsciiWisp - Procedural ASCII Wallpaper"
             VALUE "InternalName", "AsciiWisp"
             VALUE "OriginalFilename", "AsciiWisp.exe"
 #endif
