@@ -85,13 +85,13 @@ static void tray_add(Application *a){
     a->icon.hWnd=a->controller;a->icon.uID=1;a->icon.uFlags=NIF_MESSAGE|NIF_ICON|NIF_TIP;
     a->icon.uCallbackMessage=TRAY_MESSAGE;a->icon.hIcon=(HICON)LoadImageW(a->instance,MAKEINTRESOURCEW(IDI_ASCII_TREE),IMAGE_ICON,
         GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED);
-    wcscpy_s(a->icon.szTip,128,L"Glyphscape");
+    wcscpy_s(a->icon.szTip,128,L"AsciiWisp");
     a->tray_added=Shell_NotifyIconW(NIM_ADD,&a->icon)!=0;
 }
 static void tray_tip(Application *a,const WCHAR *state){
     if(!a->tray_added)return;
     a->icon.uFlags=NIF_TIP;
-    swprintf(a->icon.szTip,128,L"Glyphscape | %ls | %ls | %ls",
+    swprintf(a->icon.szTip,128,L"AsciiWisp | %ls | %ls | %ls",
         renderer_backend_name(renderer_backend_current()),scene_name(a->settings.scene),state);
     Shell_NotifyIconW(NIM_MODIFY,&a->icon);
 }
@@ -99,11 +99,11 @@ static bool request_renderer(Application *a,RendererBackend backend,bool open_se
     if(backend==renderer_backend_current())return false;
     WCHAR path[MAX_PATH];
     if(!renderer_backend_path(backend,path)){
-        MessageBoxW(a->panel.window?a->panel.window:a->controller,L"The selected renderer executable is missing.",L"Glyphscape",MB_ICONWARNING);
+        MessageBoxW(a->panel.window?a->panel.window:a->controller,L"The selected renderer executable is missing.",L"AsciiWisp",MB_ICONWARNING);
         return false;
     }
     if(!settings_save(&a->settings)){
-        MessageBoxW(a->panel.window?a->panel.window:a->controller,L"Unable to save settings before switching renderers.",L"Glyphscape",MB_ICONWARNING);
+        MessageBoxW(a->panel.window?a->panel.window:a->controller,L"Unable to save settings before switching renderers.",L"AsciiWisp",MB_ICONWARNING);
         return false;
     }
     a->settings_dirty=false;a->switch_to=backend;a->switch_open_settings=open_settings;a->running=false;
@@ -130,7 +130,7 @@ static void tray_command(Application *a,UINT id){
     case ID_NORMAL:a->settings.cell_width=9;a->settings.cell_height=13;a->rebuild=true;break;
     case ID_SOFT:a->settings.cell_width=12;a->settings.cell_height=18;a->rebuild=true;break;
     case ID_STARTUP:
-        if(!settings_set_startup(!settings_startup_enabled())) MessageBoxW(a->controller,L"Unable to change startup setting.",L"Glyphscape",MB_ICONWARNING);
+        if(!settings_set_startup(!settings_startup_enabled())) MessageBoxW(a->controller,L"Unable to change startup setting.",L"AsciiWisp",MB_ICONWARNING);
         break;
     case ID_RELOAD:settings_load(&a->settings);a->rebuild=true;a->panel_rebuild=true;a->redraw_requested=true;a->panel_redraw=true;panel_sync(&a->panel);return;
     case ID_QUIT:a->running=false;return;
@@ -283,7 +283,7 @@ static bool open_panel_surface(Application *a){
     renderer_window_hints();
     glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);glfwWindowHint(GLFW_DECORATED,GLFW_FALSE);
     glfwWindowHint(GLFW_FOCUS_ON_SHOW,GLFW_FALSE);glfwWindowHint(GLFW_RESIZABLE,GLFW_FALSE);
-    a->panel_window=glfwCreateWindow(rect.right,rect.bottom,"Glyphscape settings preview",NULL,NULL);
+    a->panel_window=glfwCreateWindow(rect.right,rect.bottom,"AsciiWisp settings preview",NULL,NULL);
     if(!a->panel_window)return false;
     HWND hwnd=glfwGetWin32Window(a->panel_window);
     SetWindowLongPtrW(hwnd,GWL_STYLE,WS_CHILD|WS_CLIPSIBLINGS|WS_VISIBLE);
@@ -393,7 +393,7 @@ static int run(Application *a,HINSTANCE instance){
     glfwWindowHint(GLFW_DECORATED,a->preview?GLFW_TRUE:GLFW_FALSE);
     glfwWindowHint(GLFW_FOCUS_ON_SHOW,a->preview?GLFW_TRUE:GLFW_FALSE);
     int w=a->preview?1280:mode->width,h=a->preview?(a->capture?720:800):mode->height;
-    a->window=glfwCreateWindow(w,h,"Glyphscape | Whispering grove",NULL,NULL);
+    a->window=glfwCreateWindow(w,h,"AsciiWisp | Whispering grove",NULL,NULL);
     if(!a->window){glfwTerminate();return 1;}
     if(a->log){fprintf(a->log,"Primary display %dx%d @ %d Hz\n",mode->width,mode->height,refresh);fflush(a->log);}
     HWND native=glfwGetWin32Window(a->window);
@@ -459,7 +459,7 @@ static int run(Application *a,HINSTANCE instance){
             else wcscpy_s(status,64,static_visible?L"Static wallpaper":L"Suspended");
             tray_tip(a,status);
             if(a->preview&&!target){
-                WCHAR title[128];swprintf(title,128,L"Glyphscape | %ls | %ls",scene_name(a->settings.scene),status);
+                WCHAR title[128];swprintf(title,128,L"AsciiWisp | %ls | %ls",scene_name(a->settings.scene),status);
                 SetWindowTextW(native,title);
             }
             if(a->log){fprintf(a->log,"Adaptive target: %d FPS%s\n",target,static_visible?" (static)":"");fflush(a->log);}
@@ -488,7 +488,7 @@ static int run(Application *a,HINSTANCE instance){
         double after=glfwGetTime();
         if(after-last_report>=1){
             a->fps=(double)report_frames/(after-last_report);last_report=after;report_frames=0;
-            if(a->preview){WCHAR title[120];swprintf(title,120,L"Glyphscape | %ls | %.0f FPS",scene_name(a->settings.scene),a->fps);SetWindowTextW(native,title);}
+            if(a->preview){WCHAR title[120];swprintf(title,120,L"AsciiWisp | %ls | %.0f FPS",scene_name(a->settings.scene),a->fps);SetWindowTextW(native,title);}
             else {WCHAR status[64];swprintf(status,64,L"%.0f FPS",a->fps);tray_tip(a,status);}
         }
     }
@@ -550,14 +550,14 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command,int show)
     if(desired!=current){
         if(launch_renderer(desired,current,a.preview,a.capture,a.panel_requested,a.profile_seconds,scene))return 0;
         if(!profile&&requested!=RENDERER_BACKEND_NONE)
-            MessageBoxW(NULL,L"Unable to launch the selected renderer. Starting the available renderer instead.",L"Glyphscape",MB_ICONWARNING);
+            MessageBoxW(NULL,L"Unable to launch the selected renderer. Starting the available renderer instead.",L"AsciiWisp",MB_ICONWARNING);
     }
     HANDLE singleton=NULL;
     if(!a.preview){singleton=CreateMutexW(NULL,FALSE,L"Local\\AsciiWallpaperEngine");if(!singleton||GetLastError()==ERROR_ALREADY_EXISTS){
         if(singleton)CloseHandle(singleton);
         HWND controller=FindWindowW(L"DesktopWallpaperController",L"ASCII Wallpaper Controller");
         if(a.panel_requested&&controller)PostMessageW(controller,OPEN_SETTINGS_MESSAGE,0,0);
-        else MessageBoxW(NULL,L"The wallpaper is already running. Use the tray icon to control it.",L"Glyphscape",MB_OK);return 0;}}
+        else MessageBoxW(NULL,L"The wallpaper is already running. Use the tray icon to control it.",L"AsciiWisp",MB_OK);return 0;}}
     settings_load(&a.settings);if(GetFileAttributesW(a.settings.path)==INVALID_FILE_ATTRIBUTES)settings_save(&a.settings);
     if(scene>=0)settings_select_scene(&a.settings,scene);
     WCHAR path[MAX_PATH];settings_exe_dir(path);wcscat_s(path,MAX_PATH,a.preview?L"\\preview.log":L"\\engine.log");
@@ -566,13 +566,13 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command,int show)
     if(a.switch_to!=RENDERER_BACKEND_NONE){
         if(launch_renderer(a.switch_to,current,original_preview,a.capture,a.switch_open_settings,a.profile_seconds,-1))return 0;
         bool restored=launch_renderer(current,RENDERER_BACKEND_NONE,original_preview,a.capture,a.switch_open_settings,a.profile_seconds,-1);
-        if(!profile)MessageBoxW(NULL,restored?L"Unable to switch renderers. The previous renderer was restarted.":L"Unable to switch renderers or restart the previous renderer.",L"Glyphscape",MB_ICONWARNING);
+        if(!profile)MessageBoxW(NULL,restored?L"Unable to switch renderers. The previous renderer was restarted.":L"Unable to switch renderers or restart the previous renderer.",L"AsciiWisp",MB_ICONWARNING);
         return restored?0:1;
     }
     if(result!=0&&a.fallback_renderer!=RENDERER_BACKEND_NONE){
         bool restored=launch_renderer(a.fallback_renderer,RENDERER_BACKEND_NONE,original_preview,a.capture,strstr(command,"--settings")!=NULL,a.profile_seconds,-1);
-        if(restored){if(!profile)MessageBoxW(NULL,L"The selected renderer failed to initialize. The previous renderer was restarted.",L"Glyphscape",MB_ICONWARNING);return 0;}
+        if(restored){if(!profile)MessageBoxW(NULL,L"The selected renderer failed to initialize. The previous renderer was restarted.",L"AsciiWisp",MB_ICONWARNING);return 0;}
     }
-    if(result!=0&&!profile)MessageBoxW(NULL,L"Unable to initialize the wallpaper. See engine.log or preview.log beside the executable.",L"Glyphscape",MB_ICONERROR);
+    if(result!=0&&!profile)MessageBoxW(NULL,L"Unable to initialize the wallpaper. See engine.log or preview.log beside the executable.",L"AsciiWisp",MB_ICONERROR);
     return result;
 }

@@ -289,18 +289,18 @@ static void preset_dialog(Panel *p,bool save){
     if(save)swprintf(file,MAX_PATH,L"%ls.ini",scene_name(p->settings->scene));
     OPENFILENAMEW dialog={0};
     dialog.lStructSize=sizeof dialog;dialog.hwndOwner=p->window;
-    dialog.lpstrFilter=L"Glyphscape preset (*.ini)\0*.ini\0\0";
+    dialog.lpstrFilter=L"AsciiWisp preset (*.ini)\0*.ini\0\0";
     dialog.lpstrFile=file;dialog.nMaxFile=MAX_PATH;dialog.lpstrInitialDir=folder;
     dialog.lpstrDefExt=L"ini";dialog.lpstrTitle=save?L"Save preset":L"Load preset";
     dialog.Flags=OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|(save?OFN_OVERWRITEPROMPT:OFN_FILEMUSTEXIST);
     if(save){
         if(GetSaveFileNameW(&dialog)&&!settings_save_preset(p->settings,file))
-            MessageBoxW(p->window,L"Could not save this preset. Check the file path and permissions.",L"Glyphscape",MB_ICONWARNING);
+            MessageBoxW(p->window,L"Could not save this preset. Check the file path and permissions.",L"AsciiWisp",MB_ICONWARNING);
     }else if(GetOpenFileNameW(&dialog)){
         if(settings_load_preset(p->settings,file)){
             p->changed=true;p->rebuild=true;p->history_scene=-1;
             resize_mode(p);panel_sync(p);
-        }else MessageBoxW(p->window,L"This file does not contain a valid Glyphscape preset.",L"Glyphscape",MB_ICONWARNING);
+        }else MessageBoxW(p->window,L"This file does not contain a valid AsciiWisp preset.",L"AsciiWisp",MB_ICONWARNING);
     }
 }
 static void open_presets(Panel *p){
@@ -364,7 +364,7 @@ static LRESULT CALLBACK panel_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
             case CONTROL_SEASONAL:p->settings->seasonal=SendMessageW(p->seasonal,BM_GETCHECK,0,0)==BST_CHECKED;p->changed=true;return 0;
             case CONTROL_STARTUP:{
                 bool enabled=SendMessageW(p->startup,BM_GETCHECK,0,0)==BST_CHECKED;
-                if(!settings_set_startup(enabled))MessageBoxW(hwnd,L"Unable to change startup setting.",L"Glyphscape",MB_ICONWARNING);
+                if(!settings_set_startup(enabled))MessageBoxW(hwnd,L"Unable to change startup setting.",L"AsciiWisp",MB_ICONWARNING);
                 panel_sync(p);return 0;
             }
             case CONTROL_REGEN:settings_regenerate(p->settings);p->changed=true;p->rebuild=true;panel_sync(p);return 0;
@@ -397,7 +397,7 @@ bool panel_open(Panel *p,Settings *settings,HINSTANCE instance){
     cls.hbrBackground=(HBRUSH)(COLOR_WINDOW+1);
     if(!RegisterClassExW(&cls)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS){panel_close(p);return false;}
     RECT rect={0,0,settings->show_preview?1180:380,settings->scene==SCENE_FOREST?810:666};AdjustWindowRectEx(&rect,WS_OVERLAPPEDWINDOW,FALSE,WS_EX_APPWINDOW);
-    p->window=CreateWindowExW(WS_EX_APPWINDOW,L"AsciiWallpaperSettings",L"Glyphscape | Settings",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
+    p->window=CreateWindowExW(WS_EX_APPWINDOW,L"AsciiWallpaperSettings",L"AsciiWisp | Settings",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
         CW_USEDEFAULT,CW_USEDEFAULT,rect.right-rect.left,rect.bottom-rect.top,NULL,NULL,instance,p);
     if(!p->window){panel_close(p);return false;}
     BOOL dark=TRUE;DwmSetWindowAttribute(p->window,20,&dark,sizeof dark);

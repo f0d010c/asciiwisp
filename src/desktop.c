@@ -55,11 +55,11 @@ static LRESULT CALLBACK wallpaper_host_proc(HWND window,UINT message,WPARAM wp,L
 }
 static HWND create_wallpaper_host(HWND parent,RECT monitor){
     HINSTANCE instance=GetModuleHandleW(NULL);
-    const WCHAR *name=L"GlyphscapeWallpaperHost";
+    const WCHAR *name=L"AsciiWispWallpaperHost";
     WNDCLASSW cls={0};cls.lpfnWndProc=wallpaper_host_proc;cls.hInstance=instance;cls.lpszClassName=name;
     if(!RegisterClassW(&cls)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)return NULL;
     HWND host=CreateWindowExW(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,
-        name,L"Glyphscape Wallpaper Host",WS_POPUP|WS_CLIPCHILDREN|WS_CLIPSIBLINGS|WS_DISABLED,
+        name,L"AsciiWisp Wallpaper Host",WS_POPUP|WS_CLIPCHILDREN|WS_CLIPSIBLINGS|WS_DISABLED,
         monitor.left,monitor.top,monitor.right-monitor.left,monitor.bottom-monitor.top,NULL,NULL,instance,NULL);
     if(!host)return NULL;
     SetWindowLongPtrW(host,GWL_STYLE,WS_CHILD|WS_CLIPCHILDREN|WS_CLIPSIBLINGS|WS_DISABLED);

@@ -119,7 +119,7 @@ static bool checked(D3DRendererState *d,HRESULT result,const char *operation)
 static ID3DBlob *compile_shader(D3DRendererState *d,const char *entry,const char *target)
 {
     ID3DBlob *code=NULL,*errors=NULL;
-    HRESULT result=D3DCompile(shader_source,strlen(shader_source),"Glyphscape D3D11 shader",NULL,NULL,entry,target,
+    HRESULT result=D3DCompile(shader_source,strlen(shader_source),"AsciiWisp D3D11 shader",NULL,NULL,entry,target,
         D3DCOMPILE_ENABLE_STRICTNESS|D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&code,&errors);
     if(errors){if(d->log)fprintf(d->log,"%s\n",(const char *)ID3D10Blob_GetBufferPointer(errors));ID3D10Blob_Release(errors);}
     if(!checked(d,result,"shader compilation")){if(code)ID3D10Blob_Release(code);return NULL;}

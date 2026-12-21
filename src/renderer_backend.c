@@ -3,7 +3,7 @@
 #include <wchar.h>
 
 RendererBackend renderer_backend_current(void){
-#ifdef GLYPHSCAPE_D3D11
+#ifdef ASCIIWISP_D3D11
     return RENDERER_BACKEND_D3D11;
 #else
     return RENDERER_BACKEND_OPENGL;
@@ -22,7 +22,7 @@ bool renderer_backend_path(RendererBackend backend,WCHAR path[MAX_PATH]){
         if(!length||length>=MAX_PATH)return false;
     }else{
         settings_exe_dir(path);
-        if(wcscat_s(path,MAX_PATH,backend==RENDERER_BACKEND_D3D11?L"\\AsciiWallpaperD3D11.exe":L"\\AsciiWallpaper.exe"))return false;
+        if(wcscat_s(path,MAX_PATH,backend==RENDERER_BACKEND_D3D11?L"\\AsciiWispD3D11.exe":L"\\AsciiWisp.exe"))return false;
     }
     DWORD attributes=GetFileAttributesW(path);
     return attributes!=INVALID_FILE_ATTRIBUTES&&!(attributes&FILE_ATTRIBUTE_DIRECTORY);

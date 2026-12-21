@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="assets/readme/glyphscape.png" width="72" alt="Glyphscape icon">
-  <h1>Glyphscape</h1>
+  <img src="assets/readme/asciiwisp.png" width="72" alt="AsciiWisp icon">
+  <h1>AsciiWisp</h1>
   <p><strong>A living desktop, drawn one character at a time.</strong></p>
   <p>A native procedural ASCII wallpaper engine for Windows.</p>
   <p>
@@ -19,7 +19,7 @@
   <img src="assets/readme/whispering-grove.webp" width="100%" alt="Animation of a glowing procedural ASCII tree swaying in the wind, with falling leaves and twinkling stars">
 </div>
 
-Glyphscape generates animated environments directly on the Windows desktop, behind the desktop icons. Every scene is built from ASCII glyphs, mathematical functions, seeded procedural generation and GPU shaders. Trees sway in the wind, galaxies rotate, oceans roll and auroras move in real time.
+AsciiWisp generates animated environments directly on the Windows desktop, behind the desktop icons. Every scene is built from ASCII glyphs, mathematical functions, seeded procedural generation and GPU shaders. Trees sway in the wind, galaxies rotate, oceans roll and auroras move in real time.
 
 The engine is written in C17 from the ground up, with an emphasis on efficient resource use and practical graphics and systems programming.
 
@@ -78,7 +78,7 @@ Every scene can be regenerated with a new seed. Saved seeds let you return to yo
   </tr>
 </table>
 
-<sub>All screenshots are captured from Glyphscape's renderer.</sub>
+<sub>All screenshots are captured from AsciiWisp's renderer.</sub>
 
 ## Getting started
 
@@ -98,22 +98,24 @@ GLFW is fetched by CMake at a pinned version. The generated GLAD loader is alrea
 Open PowerShell in your desired project directory.
 
 ~~~powershell
-git clone https://github.com/f0d010c/glyphscape.git
-cd glyphscape
+git clone https://github.com/f0d010c/asciiwisp.git
+cd asciiwisp
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --parallel
-.\build\Release\AsciiWallpaper.exe --wallpaper
+.\build\Release\AsciiWisp.exe --wallpaper
 ~~~
 
-Glyphscape attaches to the primary desktop behind its icons and adds a golden tree icon to the system tray.
+AsciiWisp attaches to the primary desktop behind its icons and adds a golden tree icon to the system tray.
 
-The build produces a second executable, `AsciiWallpaperD3D11.exe`, for the same scenes and settings using the Direct3D 11 renderer. With both executables in the same folder, choose **Renderer** in Settings or the tray menu. Glyphscape restarts with the selected renderer and remembers the selection for future launches.
+The build produces a second executable, `AsciiWispD3D11.exe`, for the same scenes and settings using the Direct3D 11 renderer. With both executables in the same folder, choose **Renderer** in Settings or the tray menu. AsciiWisp restarts with the selected renderer and remembers the selection for future launches.
+
+Existing installations can reuse their `settings.ini`, `seed_history.txt` and `presets` directory alongside the new executables.
 
 You can also select a renderer when launching from the command line.
 
 ~~~powershell
-.\build\Release\AsciiWallpaper.exe --stop
-.\build\Release\AsciiWallpaper.exe --wallpaper --renderer=d3d11
+.\build\Release\AsciiWisp.exe --stop
+.\build\Release\AsciiWisp.exe --wallpaper --renderer=d3d11
 # For OpenGL, use --renderer=opengl instead.
 ~~~
 
@@ -128,9 +130,9 @@ You can also select a renderer when launching from the command line.
 The executable also supports these commands.
 
 ~~~powershell
-.\build\Release\AsciiWallpaper.exe --settings
-.\build\Release\AsciiWallpaper.exe --preview
-.\build\Release\AsciiWallpaper.exe --stop
+.\build\Release\AsciiWisp.exe --settings
+.\build\Release\AsciiWisp.exe --preview
+.\build\Release\AsciiWisp.exe --stop
 ~~~
 
 ## Customization
@@ -165,7 +167,7 @@ The [presets directory](presets/) can be version-controlled or shared. The live 
 
 ## Performance
 
-Glyphscape adjusts its rendering rate to desktop visibility and monitor refresh rate. Its default targets are:
+AsciiWisp adjusts its rendering rate to desktop visibility and monitor refresh rate. Its default targets are:
 
 | Desktop state | Target |
 | --- | ---: |
@@ -183,7 +185,7 @@ Frame limits are configurable and capped by the primary monitor's refresh rate. 
 
 **Hardware** — Ryzen 7 5700X, Radeon RX 6650 XT, 2560 × 1440 at 180 Hz.
 
-Measured the installed Release build of Glyphscape 1.0.0, using Whispering Grove with the settings panel closed. Each mode was sampled approximately once per second for 15 samples.
+Measured the installed Release build of AsciiWisp 1.0.0, using Whispering Grove with the settings panel closed. Each mode was sampled approximately once per second for 15 samples.
 
 | Metric | Animated | Static |
 | --- | ---: | ---: |
@@ -237,7 +239,7 @@ C17 handles engine logic, memory and simulation. OpenGL 3.3 and GLSL provide ren
 
 ## Development status
 
-Glyphscape currently supports eight procedural environments, desktop integration, live settings, presets, static mode and adaptive rendering. All eight scene generators have been rendered and inspected. Static mode has been verified to resume at the exact same simulation timestamp. Preset loading has been tested with valid and invalid files.
+AsciiWisp currently supports eight procedural environments, desktop integration, live settings, presets, static mode and adaptive rendering. All eight scene generators have been rendered and inspected. Static mode has been verified to resume at the exact same simulation timestamp. Preset loading has been tested with valid and invalid files.
 
 The current implementation targets the primary monitor. Explorer attachment depends on Windows shell behavior, and a standard preview window is available if desktop attachment fails. Performance on laptops and integrated graphics still needs hardware testing.
 

@@ -4,14 +4,14 @@
 #include "settings.h"
 #include <stdbool.h>
 #include <stdio.h>
-#ifndef GLYPHSCAPE_D3D11
+#ifndef ASCIIWISP_D3D11
 #include <glad/gl.h>
 #endif
 struct GLFWwindow;
 struct D3DRendererState;
 typedef struct {
     struct GLFWwindow *window;
-#ifdef GLYPHSCAPE_D3D11
+#ifdef ASCIIWISP_D3D11
     struct D3DRendererState *d3d;
 #else
     GLuint program,atlas,vao[2],vbo[2];

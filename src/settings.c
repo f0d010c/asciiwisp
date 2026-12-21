@@ -106,7 +106,7 @@ bool settings_save(const Settings *s){return write_values(s,s->path);}
 bool settings_save_preset(const Settings *s,const WCHAR *path){
     if(!path||!*path)return false;
     bool ok=write_values(s,path);
-    if(ok)ok=WritePrivateProfileStringW(L"preset",L"format",L"Glyphscape 1",path)!=0;
+    if(ok)ok=WritePrivateProfileStringW(L"preset",L"format",L"AsciiWisp 1",path)!=0;
     return ok;
 }
 static bool has_integer(const WCHAR *path,const WCHAR *key,unsigned long minimum,unsigned long maximum){

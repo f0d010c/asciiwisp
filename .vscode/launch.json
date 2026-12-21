@@ -2,10 +2,10 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Preview Glyphscape",
+            "name": "Preview AsciiWisp",
             "type": "cppvsdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/build/Release/AsciiWallpaper.exe",
+            "program": "${workspaceFolder}/build/Release/AsciiWisp.exe",
             "args": ["--preview"],
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
