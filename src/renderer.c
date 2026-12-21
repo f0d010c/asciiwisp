@@ -1,14 +1,12 @@
 #include "renderer.h"
+#include "render_common.h"
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 #include <windows.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-
-#define TILE_W 24
-#define TILE_H 32
-#define ATLAS_W (TILE_W*16)
-#define ATLAS_H (TILE_H*6)
 
 static const char *vertex_shader=
     "#version 330 core\n"
@@ -111,41 +109,7 @@ static GLuint make_program(FILE *log)
 
 static GLuint make_atlas(void)
 {
-    BITMAPINFO info={0};
-    info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=ATLAS_W;
-    info.bmiHeader.biHeight=-ATLAS_H;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;
-    info.bmiHeader.biCompression=BI_RGB;
-    HDC dc=CreateCompatibleDC(NULL);if(!dc)return 0;
-    void *pixels=NULL;HBITMAP bitmap=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&pixels,NULL,0);
-    if(!bitmap||!pixels){if(bitmap)DeleteObject(bitmap);DeleteDC(dc);return 0;}
-    HGDIOBJ old_bitmap=SelectObject(dc,bitmap);
-    HFONT font=CreateFontW(-23,0,0,0,FW_MEDIUM,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,
-        CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,FIXED_PITCH|FF_MODERN,L"Consolas");
-    if(!font){SelectObject(dc,old_bitmap);DeleteObject(bitmap);DeleteDC(dc);return 0;}
-    HGDIOBJ old_font=SelectObject(dc,font);
-    memset(pixels,0,(size_t)ATLAS_W*ATLAS_H*4);
-    SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(255,255,255));
-    for(int i=0;i<96;i++){
-        WCHAR ch=(WCHAR)(i+32);SIZE size={0};GetTextExtentPoint32W(dc,&ch,1,&size);
-        int x=(i%16)*TILE_W+(TILE_W-size.cx)/2,y=(i/16)*TILE_H+(TILE_H-size.cy)/2;
-        TextOutW(dc,x,y,&ch,1);
-    }
-    GdiFlush();
-    unsigned char *rgba=(unsigned char *)pixels;
-    unsigned char *atlas=malloc((size_t)ATLAS_W*ATLAS_H*2);
-    if(atlas) {
-        for(int y=0;y<ATLAS_H;y++)for(int x=0;x<ATLAS_W;x++){
-            int base_x=x/TILE_W*TILE_W,base_y=y/TILE_H*TILE_H;
-            int idx=y*ATLAS_W+x;float value=0,weights=0;
-            for(int dy=-3;dy<=3;dy++)for(int dx=-3;dx<=3;dx++){
-                int sx=x+dx,sy=y+dy;if(sx<base_x||sx>=base_x+TILE_W||sy<base_y||sy>=base_y+TILE_H)continue;
-                float w=expf(-(float)(dx*dx+dy*dy)/5.5f);
-                value+=(float)rgba[(sy*ATLAS_W+sx)*4]*w;weights+=w;
-            }
-            atlas[idx*2]=rgba[idx*4];atlas[idx*2+1]=(unsigned char)fminf(255,value/weights*2.5f);
-        }
-    }
-    SelectObject(dc,old_font);SelectObject(dc,old_bitmap);DeleteObject(font);DeleteObject(bitmap);DeleteDC(dc);
+    unsigned char *atlas=renderer_atlas_pixels();
     if(!atlas)return 0;
     GLuint texture;glGenTextures(1,&texture);glBindTexture(GL_TEXTURE_2D,texture);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
@@ -157,9 +121,25 @@ static GLuint make_atlas(void)
     free(atlas);return texture;
 }
 
-bool renderer_create(Renderer *r,FILE *log)
+void renderer_window_hints(void)
+{
+    glfwWindowHint(GLFW_CLIENT_API,GLFW_OPENGL_API);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE,GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_DEPTH_BITS,0);glfwWindowHint(GLFW_STENCIL_BITS,0);glfwWindowHint(GLFW_SAMPLES,0);
+}
+static void make_current(Renderer *r)
+{
+    if(glfwGetCurrentContext()!=r->window)glfwMakeContextCurrent(r->window);
+}
+bool renderer_create(Renderer *r,GLFWwindow *window,FILE *log)
 {
     memset(r,0,sizeof *r);
+    r->window=window;make_current(r);
+    int version=gladLoadGL((GLADloadfunc)glfwGetProcAddress);
+    if(!version){if(log)fprintf(log,"OpenGL loader failed.\n");return false;}
+    if(log)fprintf(log,"OpenGL %d.%d | %s\n",GLAD_VERSION_MAJOR(version),GLAD_VERSION_MINOR(version),(const char *)glGetString(GL_RENDERER));
+    glfwSwapInterval(0);
     r->program=make_program(log);r->atlas=make_atlas();
     if(!r->program||!r->atlas){renderer_destroy(r);return false;}
     glGenVertexArrays(2,r->vao);glGenBuffers(2,r->vbo);
@@ -183,6 +163,7 @@ bool renderer_create(Renderer *r,FILE *log)
 
 bool renderer_upload(Renderer *r,const Scene *s)
 {
+    make_current(r);
     r->width=s->width;r->height=s->height;r->cell_width=s->cell_width;r->cell_height=s->cell_height;
     r->static_count=s->count;r->particle_count=s->particle_count;
     glBindBuffer(GL_ARRAY_BUFFER,r->vbo[0]);
@@ -192,45 +173,46 @@ bool renderer_upload(Renderer *r,const Scene *s)
     return glGetError()==GL_NO_ERROR;
 }
 
-void renderer_draw(Renderer *r,const Scene *s,const Settings *options)
+bool renderer_draw(Renderer *r,const Scene *s,const Settings *options)
 {
+    make_current(r);
     glViewport(0,0,r->width,r->height);
-    switch(s->scene_id){
-    case SCENE_GALAXY:case SCENE_NEBULA:glClearColor(.008f,.009f,.021f,1);break;
-    case SCENE_OCEAN:glClearColor(.006f,.015f,.024f,1);break;
-    case SCENE_CITY:glClearColor(.009f,.010f,.018f,1);break;
-    case SCENE_VOLCANO:glClearColor(.018f,.008f,.010f,1);break;
-    case SCENE_AURORA:glClearColor(.005f,.012f,.021f,1);break;
-    case SCENE_SAKURA:glClearColor(.018f,.008f,.017f,1);break;
-    default:glClearColor(.009f,.0095f,.014f,1);break;
-    }
+    float clear_color[4];renderer_clear_color(clear_color,s->scene_id);
+    glClearColor(clear_color[0],clear_color[1],clear_color[2],clear_color[3]);
     glClear(GL_COLOR_BUFFER_BIT);
+    RenderUniforms u;renderer_frame_uniforms(&u,s,options);
     glUseProgram(r->program);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r->atlas);
-    glUniform2f(r->res,(float)r->width,(float)r->height);
-    glUniform2f(r->cell,(float)r->cell_width,(float)r->cell_height);
-    glUniform1f(r->time,s->clock);glUniform1f(r->wind,options->wind);
-    glUniform1f(r->glow,options->glow);glUniform1f(r->brightness,options->brightness);
-    glUniform2f(r->mouse_pos,s->mouse_x,s->mouse_y);
-    glUniform1f(r->mouse_strength,s->mouse_strength);
-    const float palette[4][3]={{1,.77f,.35f},{.70f,.86f,1},{.69f,.95f,.48f},{.38f,.76f,.37f}};
-    float phase=fmodf(s->clock/((float)options->season_minutes*60)*4+(float)(s->theme==1?2:s->theme==2?1:0),4);
-    int current=(int)phase,next=(current+1)%4;float blend=phase-(float)current;
-    blend=blend*blend*(3-2*blend);
-    float seasonal_color[3];
-    for(int i=0;i<3;i++)seasonal_color[i]=palette[current][i]+(palette[next][i]-palette[current][i])*blend;
-    glUniform3fv(r->season_tint,1,seasonal_color);
-    glUniform1f(r->season_mix,options->seasonal&&s->scene_id==SCENE_FOREST?.64f:0);
+    glUniform2fv(r->res,1,u.resolution);glUniform2fv(r->cell,1,u.cell);
+    glUniform1f(r->time,u.clock);glUniform1f(r->wind,u.wind);
+    glUniform1f(r->glow,u.glow);glUniform1f(r->brightness,u.brightness);
+    glUniform2fv(r->mouse_pos,1,u.mouse_pos);glUniform1f(r->mouse_strength,u.mouse_strength);
+    glUniform3fv(r->season_tint,1,u.season_tint);glUniform1f(r->season_mix,u.season_mix);
     glBindVertexArray(r->vao[0]);glDrawArraysInstanced(GL_TRIANGLE_STRIP,0,4,(GLsizei)r->static_count);
     if(r->particle_count){
         glBindVertexArray(r->vao[1]);glBindBuffer(GL_ARRAY_BUFFER,r->vbo[1]);
         glBufferSubData(GL_ARRAY_BUFFER,0,(GLsizeiptr)(r->particle_count*sizeof(Glyph)),s->particle_glyphs);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP,0,4,(GLsizei)r->particle_count);
     }
+    return true;
+}
+
+bool renderer_present(Renderer *r){make_current(r);glfwSwapBuffers(r->window);return true;}
+
+bool renderer_read_bgr(Renderer *r,unsigned char *pixels,size_t stride)
+{
+    if(stride!=(((size_t)r->width*3+3u)&~3u))return false;
+    make_current(r);glPixelStorei(GL_PACK_ALIGNMENT,4);
+    glReadBuffer(GL_BACK);glReadPixels(0,0,r->width,r->height,GL_BGR,GL_UNSIGNED_BYTE,pixels);
+    return glGetError()==GL_NO_ERROR;
 }
 
 void renderer_destroy(Renderer *r)
 {
+    if(!r->window)return;
+    make_current(r);
     if(r->program)glDeleteProgram(r->program);
     if(r->atlas)glDeleteTextures(1,&r->atlas);
-    glDeleteBuffers(2,r->vbo);glDeleteVertexArrays(2,r->vao);memset(r,0,sizeof *r);
+    if(r->vbo[0]||r->vbo[1])glDeleteBuffers(2,r->vbo);
+    if(r->vao[0]||r->vao[1])glDeleteVertexArrays(2,r->vao);
+    memset(r,0,sizeof *r);
 }

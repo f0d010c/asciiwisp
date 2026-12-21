@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-#include <glad/gl.h>
+#define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
@@ -234,10 +234,8 @@ static void update_cursor(Scene *scene,GLFWwindow *window,float delta,float stre
 }
 static void destroy_panel_surface(Application *a){
     if(a->panel_window){
-        glfwMakeContextCurrent(a->panel_window);
         scene_destroy(&a->panel_scene);renderer_destroy(&a->panel_renderer);
         glfwDestroyWindow(a->panel_window);a->panel_window=NULL;
-        glfwMakeContextCurrent(a->window);
     }
 }
 static void close_panel_preview(Application *a){destroy_panel_surface(a);panel_close(&a->panel);}
@@ -255,6 +253,7 @@ static bool build_panel_scene(Application *a){
 static bool open_panel_surface(Application *a){
     if(a->panel_window)return true;
     RECT rect;GetClientRect(a->panel.host,&rect);
+    renderer_window_hints();
     glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);glfwWindowHint(GLFW_DECORATED,GLFW_FALSE);
     glfwWindowHint(GLFW_FOCUS_ON_SHOW,GLFW_FALSE);glfwWindowHint(GLFW_RESIZABLE,GLFW_FALSE);
     a->panel_window=glfwCreateWindow(rect.right,rect.bottom,"Glyphscape settings preview",NULL,NULL);
@@ -265,11 +264,9 @@ static bool open_panel_surface(Application *a){
     SetLastError(0);HWND old_parent=SetParent(hwnd,a->panel.host);
     if(!old_parent&&GetLastError()!=0){glfwDestroyWindow(a->panel_window);a->panel_window=NULL;return false;}
     SetWindowPos(hwnd,HWND_TOP,0,0,rect.right,rect.bottom,SWP_NOACTIVATE|SWP_SHOWWINDOW|SWP_FRAMECHANGED);
-    glfwMakeContextCurrent(a->panel_window);glfwSwapInterval(0);
-    bool ok=renderer_create(&a->panel_renderer,a->log)&&build_panel_scene(a);
+    bool ok=renderer_create(&a->panel_renderer,a->panel_window,a->log)&&build_panel_scene(a);
     if(!ok){destroy_panel_surface(a);return false;}
     a->panel_next=glfwGetTime();a->panel_last=a->panel_next;
-    glfwMakeContextCurrent(a->window);
     log_message("Live settings preview opened.");
     return true;
 }
@@ -303,12 +300,12 @@ static void tick_panel(Application *a,double now){
     }
     float delta=(float)fmin(.1,now-a->panel_last);a->panel_last=now;
     if(a->settings.static_mode&&!a->panel_redraw&&!a->panel_rebuild)return;
-    glfwMakeContextCurrent(a->panel_window);
-    if(a->panel_rebuild&&!build_panel_scene(a)){glfwMakeContextCurrent(a->window);return;}
+    if(a->panel_rebuild&&!build_panel_scene(a))return;
     if(!a->settings.static_mode){update_cursor(&a->panel_scene,a->panel_window,delta,a->settings.mouse);scene_update(&a->panel_scene,delta,a->settings.wind);}
-    renderer_draw(&a->panel_renderer,&a->panel_scene,&a->settings);
-    glfwSwapBuffers(a->panel_window);a->panel_redraw=false;
-    glfwMakeContextCurrent(a->window);
+    if(!renderer_draw(&a->panel_renderer,&a->panel_scene,&a->settings)||!renderer_present(&a->panel_renderer)){
+        destroy_panel_surface(a);a->settings.show_preview=false;a->panel.changed=true;panel_sync(&a->panel);return;
+    }
+    a->panel_redraw=false;
 }
 static HANDLE create_timer(void){
     HANDLE timer=CreateWaitableTimerExW(NULL,NULL,0x00000002,TIMER_ALL_ACCESS);
@@ -343,8 +340,7 @@ static void capture_frame(Application *a){
     if(w<=0||h<=0||w>16384||h>16384)return;
     size_t stride=((size_t)w*3+3u)&~3u;
     size_t bytes=stride*(size_t)h;unsigned char *pixels=malloc(bytes);if(!pixels)return;
-    glPixelStorei(GL_PACK_ALIGNMENT,4);
-    glReadBuffer(GL_BACK);glReadPixels(0,0,w,h,GL_BGR,GL_UNSIGNED_BYTE,pixels);
+    if(!renderer_read_bgr(&a->renderer,pixels,stride)){free(pixels);return;}
     WCHAR path[MAX_PATH],filename[40];settings_exe_dir(path);swprintf(filename,40,L"\\capture_%d.bmp",a->settings.scene);
     wcscat_s(path,MAX_PATH,filename);
     FILE *file=_wfopen(path,L"wb");
@@ -361,20 +357,13 @@ static int run(Application *a,HINSTANCE instance){
     GLFWmonitor *monitor=glfwGetPrimaryMonitor();const GLFWvidmode *mode=monitor?glfwGetVideoMode(monitor):NULL;
     if(!mode){glfwTerminate();return 1;}
     int refresh=mode->refreshRate;
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,3);
-    glfwWindowHint(GLFW_OPENGL_PROFILE,GLFW_OPENGL_CORE_PROFILE);glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
-    glfwWindowHint(GLFW_DEPTH_BITS,0);glfwWindowHint(GLFW_STENCIL_BITS,0);glfwWindowHint(GLFW_SAMPLES,0);
+    renderer_window_hints();glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
     glfwWindowHint(GLFW_DECORATED,a->preview?GLFW_TRUE:GLFW_FALSE);
     glfwWindowHint(GLFW_FOCUS_ON_SHOW,a->preview?GLFW_TRUE:GLFW_FALSE);
     int w=a->preview?1280:mode->width,h=a->preview?(a->capture?720:800):mode->height;
     a->window=glfwCreateWindow(w,h,"Glyphscape | Whispering grove",NULL,NULL);
     if(!a->window){glfwTerminate();return 1;}
-    glfwMakeContextCurrent(a->window);
-    int version=gladLoadGL((GLADloadfunc)glfwGetProcAddress);
-    if(!version){log_message("OpenGL loader failed");glfwDestroyWindow(a->window);glfwTerminate();return 1;}
-    if(a->log){fprintf(a->log,"OpenGL %d.%d | %s | primary display %dx%d @ %d Hz\n",
-        GLAD_VERSION_MAJOR(version),GLAD_VERSION_MINOR(version),(const char *)glGetString(GL_RENDERER),mode->width,mode->height,refresh);fflush(a->log);}
-    glfwSwapInterval(0);
+    if(a->log){fprintf(a->log,"Primary display %dx%d @ %d Hz\n",mode->width,mode->height,refresh);fflush(a->log);}
     HWND native=glfwGetWin32Window(a->window);
     HICON icon=LoadIconW(instance,MAKEINTRESOURCEW(IDI_ASCII_TREE));
     SendMessageW(native,WM_SETICON,ICON_BIG,(LPARAM)icon);SendMessageW(native,WM_SETICON,ICON_SMALL,(LPARAM)icon);
@@ -385,16 +374,17 @@ static int run(Application *a,HINSTANCE instance){
             glfwSetWindowPos(a->window,100,100);
         }else log_message(a->desktop.raised?"Attached to the raised Explorer wallpaper layer.":"Attached to the Explorer wallpaper layer.");
     }
-    if(!renderer_create(&a->renderer,a->log)||!rebuild_scene(a)||!create_controller(a,instance)){
+    if(!renderer_create(&a->renderer,a->window,a->log)||!rebuild_scene(a)||!create_controller(a,instance)){
         log_message("Renderer or controller initialization failed.");
         if(a->desktop.attached)desktop_detach(&a->desktop,native);
         scene_destroy(&a->scene);renderer_destroy(&a->renderer);glfwDestroyWindow(a->window);glfwTerminate();return 1;
     }
     glfwSetFramebufferSizeCallback(a->window,resize_callback);glfwSetKeyCallback(a->window,key_callback);
     if(a->preview&&!a->capture)glfwShowWindow(a->window);
-    renderer_draw(&a->renderer,&a->scene,&a->settings);
-    if(a->capture&&a->settings.static_mode)capture_frame(a);
-    glfwSwapBuffers(a->window);a->redraw_requested=false;
+    bool failed=!renderer_draw(&a->renderer,&a->scene,&a->settings);
+    if(!failed&&a->capture&&a->settings.static_mode)capture_frame(a);
+    if(failed||!renderer_present(&a->renderer)){failed=true;a->running=false;log_message("Initial frame presentation failed.");}
+    a->redraw_requested=false;
     HANDLE timer=create_timer();
     double begin=glfwGetTime(),last_frame=begin,next_frame=begin,last_check=-1,last_report=begin;
     uint64_t start_cpu=cpu_time();size_t all_frames=0,report_frames=0;
@@ -441,20 +431,21 @@ static int run(Application *a,HINSTANCE instance){
         }
         if(a->resize_pending&&now-a->resize_time>.15)a->rebuild=true;
         if(a->rebuild&&!blocked){
-            if(!rebuild_scene(a)){log_message("Scene regeneration failed");a->running=false;break;}
+            if(!rebuild_scene(a)){log_message("Scene regeneration failed");failed=true;a->running=false;break;}
         }
         if(static_visible&&a->redraw_requested){
-            renderer_draw(&a->renderer,&a->scene,&a->settings);
-            glfwSwapBuffers(a->window);all_frames++;a->redraw_requested=false;
+            if(!renderer_draw(&a->renderer,&a->scene,&a->settings)||!renderer_present(&a->renderer)){log_message("Frame presentation failed.");failed=true;a->running=false;break;}
+            all_frames++;a->redraw_requested=false;
         }
         if(suspend){glfwWaitEventsTimeout(a->panel_window&&!a->settings.static_mode?1.0/30:.25);continue;}
         if(now<next_frame){double wake=next_frame-now;if(a->panel_window)wake=fmin(wake,1.0/30);wait_for_render(timer,wake);continue;}
         float delta=(float)fmin(.1,now-last_frame);last_frame=now;
         update_cursor(&a->scene,a->window,delta,a->settings.mouse);
         scene_update(&a->scene,delta,a->settings.wind);
-        renderer_draw(&a->renderer,&a->scene,&a->settings);
+        if(!renderer_draw(&a->renderer,&a->scene,&a->settings)){log_message("Frame rendering failed.");failed=true;a->running=false;break;}
         if(a->capture&&!a->capture_written&&now-begin>1.3)capture_frame(a);
-        glfwSwapBuffers(a->window);all_frames++;report_frames++;a->redraw_requested=false;
+        if(!renderer_present(&a->renderer)){log_message("Frame presentation failed.");failed=true;a->running=false;break;}
+        all_frames++;report_frames++;a->redraw_requested=false;
         double interval=1.0/(double)target;
         next_frame+=interval;if(next_frame<now-interval)next_frame=now+interval;
         double after=glfwGetTime();
@@ -475,7 +466,7 @@ static int run(Application *a,HINSTANCE instance){
     WTSUnRegisterSessionNotification(a->controller);DestroyWindow(a->controller);
     scene_destroy(&a->scene);renderer_destroy(&a->renderer);
     if(a->desktop.attached)desktop_detach(&a->desktop,native);
-    glfwDestroyWindow(a->window);glfwTerminate();return 0;
+    glfwDestroyWindow(a->window);glfwTerminate();return failed?1:0;
 }
 
 int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command,int show){

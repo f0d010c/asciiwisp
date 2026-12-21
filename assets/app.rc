@@ -11,10 +11,16 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "Glyphscape - Procedural ASCII Wallpaper"
             VALUE "FileVersion", "1.0.0"
+#ifdef GLYPHSCAPE_D3D11
+            VALUE "FileDescription", "Glyphscape - Direct3D 11 ASCII Wallpaper"
+            VALUE "InternalName", "AsciiWallpaperD3D11"
+            VALUE "OriginalFilename", "AsciiWallpaperD3D11.exe"
+#else
+            VALUE "FileDescription", "Glyphscape - Procedural ASCII Wallpaper"
             VALUE "InternalName", "AsciiWallpaper"
             VALUE "OriginalFilename", "AsciiWallpaper.exe"
+#endif
             VALUE "ProductName", "Glyphscape"
             VALUE "ProductVersion", "1.0.0"
         END

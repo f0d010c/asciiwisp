@@ -87,7 +87,7 @@ Every scene can be regenerated with a new seed. Saved seeds let you return to yo
 | Requirement | Purpose |
 | --- | --- |
 | Windows 10 or 11 | Win32 desktop and tray integration |
-| OpenGL 3.3-compatible graphics driver | GPU rendering |
+| OpenGL 3.3 or Direct3D 11-compatible graphics driver | GPU rendering |
 | Visual Studio 2022 Build Tools | MSVC C17 compiler and Windows SDK |
 | CMake 3.21+ and Git | Build configuration and dependency retrieval |
 
@@ -107,13 +107,20 @@ cmake --build build --config Release --parallel
 
 Glyphscape attaches to the primary desktop behind its icons and adds a golden tree icon to the system tray.
 
+The build produces a second executable, `AsciiWallpaperD3D11.exe`, for the same scenes and settings using the Direct3D 11 renderer. To switch between renderers, exit the running wallpaper first and launch the other executable.
+
+~~~powershell
+.\build\Release\AsciiWallpaper.exe --stop
+.\build\Release\AsciiWallpaperD3D11.exe --wallpaper
+~~~
+
 | Action | How |
 | --- | --- |
 | Open settings | Left-click the tray icon |
 | Quick controls | Right-click the tray icon |
 | See the wallpaper in a window | Run with `--preview` |
 | Open settings from preview | Press F1 |
-| Exit | Right-click the tray icon and select Exit wallpaper |
+| Exit | Right-click the tray icon and select Exit wallpaper, or press Ctrl+Alt+Shift+G |
 
 The executable also supports these commands.
 
