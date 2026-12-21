@@ -5,21 +5,54 @@
 #include <windows.h>
 #include <stdbool.h>
 
-typedef struct {
-    HWND window,host,scene_combo,theme_combo,density_combo,fps_combo,partial_combo,season_combo,seasonal,startup;
-    HWND slider[4],value[4],slider_label[4],done,regenerate,preview_label,caption;
-    HWND theme_label,density_label,fps_label,partial_label,cycle_label,startup_label,seed_label,seed_combo,preview_toggle,static_toggle,presets_button;
-    HWND renderer_label,renderer_combo;
-    HFONT font,title_font;
-    HBRUSH background,surface,accent,track;
+typedef struct
+{
+    HWND window;
+    HWND host;
+    HWND scene_combo;
+    HWND theme_combo;
+    HWND density_combo;
+    HWND fps_combo;
+    HWND partial_combo;
+    HWND season_combo;
+    HWND seasonal;
+    HWND startup;
+    HWND slider[4];
+    HWND value[4];
+    HWND slider_label[4];
+    HWND done;
+    HWND regenerate;
+    HWND preview_label;
+    HWND caption;
+    HWND theme_label;
+    HWND density_label;
+    HWND fps_label;
+    HWND partial_label;
+    HWND cycle_label;
+    HWND startup_label;
+    HWND seed_label;
+    HWND seed_combo;
+    HWND preview_toggle;
+    HWND static_toggle;
+    HWND presets_button;
+    HWND renderer_label;
+    HWND renderer_combo;
+    HFONT font;
+    HFONT title_font;
+    HBRUSH background;
+    HBRUSH surface;
+    HBRUSH accent;
+    HBRUSH track;
     Settings *settings;
-    bool changed,rebuild,close_requested;
+    bool changed;
+    bool rebuild;
+    bool close_requested;
     RendererBackend requested_renderer;
     int history_scene;
     uint32_t history_seed;
 } Panel;
 
-bool panel_open(Panel *,Settings *,HINSTANCE);
-void panel_sync(Panel *);
-void panel_close(Panel *);
+bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance);
+void panel_sync(Panel *panel);
+void panel_close(Panel *panel);
 #endif

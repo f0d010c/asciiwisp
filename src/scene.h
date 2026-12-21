@@ -4,32 +4,99 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <wchar.h>
-typedef enum { SCENE_FOREST, SCENE_GALAXY, SCENE_OCEAN, SCENE_CITY, SCENE_NEBULA, SCENE_VOLCANO, SCENE_AURORA, SCENE_SAKURA, SCENE_COUNT } SceneId;
+
+typedef enum
+{
+    SCENE_FOREST,
+    SCENE_GALAXY,
+    SCENE_OCEAN,
+    SCENE_CITY,
+    SCENE_NEBULA,
+    SCENE_VOLCANO,
+    SCENE_AURORA,
+    SCENE_SAKURA,
+    SCENE_COUNT
+} SceneId;
+
 const wchar_t *scene_name(int id);
-typedef struct {
-    float x,y,glyph;
-    float red,green,blue,alpha;
-    float kind,phase;
+
+typedef struct
+{
+    float x;
+    float y;
+    float glyph;
+    float red;
+    float green;
+    float blue;
+    float alpha;
+    float kind;
+    float phase;
 } Glyph;
-typedef struct {
-    float x,y,vx,vy,spin,phase,size,red,green,blue,angle,age,rest_duration;
+
+typedef struct
+{
+    float x;
+    float y;
+    float vx;
+    float vy;
+    float spin;
+    float phase;
+    float size;
+    float red;
+    float green;
+    float blue;
+    float angle;
+    float age;
+    float rest_duration;
     unsigned glyph;
     bool settled;
 } Leaf;
-typedef struct {
-    float x,y,phase,speed,radius,brightness;
+
+typedef struct
+{
+    float x;
+    float y;
+    float phase;
+    float speed;
+    float radius;
+    float brightness;
 } Firefly;
-typedef struct {
-    Glyph *glyphs,*particle_glyphs;
+
+typedef struct
+{
+    Glyph *glyphs;
+    Glyph *particle_glyphs;
     Leaf *leaves;
     Firefly *fireflies;
-    size_t count,capacity,particle_count,leaf_count,firefly_count;
+    size_t count;
+    size_t capacity;
+    size_t particle_count;
+    size_t leaf_count;
+    size_t firefly_count;
     uint32_t random_state;
-    int width,height,cell_width,cell_height,theme,scene_id;
-    float clock,mouse_x,mouse_y,mouse_strength;
+    int width;
+    int height;
+    int cell_width;
+    int cell_height;
+    int theme;
+    int scene_id;
+    float clock;
+    float mouse_x;
+    float mouse_y;
+    float mouse_strength;
 } Scene;
-bool scene_create(Scene *,int,int,int,int,uint32_t,int,int);
-void scene_update(Scene *,float,float);
-void scene_set_mouse(Scene *,float,float,float);
-void scene_destroy(Scene *);
+
+bool scene_create(
+    Scene *scene,
+    int width,
+    int height,
+    int cell_width,
+    int cell_height,
+    uint32_t seed,
+    int theme,
+    int scene_id
+);
+void scene_update(Scene *scene, float delta, float wind);
+void scene_set_mouse(Scene *scene, float x, float y, float strength);
+void scene_destroy(Scene *scene);
 #endif

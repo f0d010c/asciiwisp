@@ -9,22 +9,41 @@
 #endif
 struct GLFWwindow;
 struct D3DRendererState;
-typedef struct {
+
+typedef struct
+{
     struct GLFWwindow *window;
 #ifdef ASCIIWISP_D3D11
     struct D3DRendererState *d3d;
 #else
-    GLuint program,atlas,vao[2],vbo[2];
-    GLint res,cell,time,wind,glow,brightness,mouse_pos,mouse_strength,season_tint,season_mix;
+    GLuint program;
+    GLuint atlas;
+    GLuint vao[2];
+    GLuint vbo[2];
+    GLint res;
+    GLint cell;
+    GLint time;
+    GLint wind;
+    GLint glow;
+    GLint brightness;
+    GLint mouse_pos;
+    GLint mouse_strength;
+    GLint season_tint;
+    GLint season_mix;
 #endif
-    size_t static_count,particle_count;
-    int width,height,cell_width,cell_height;
+    size_t static_count;
+    size_t particle_count;
+    int width;
+    int height;
+    int cell_width;
+    int cell_height;
 } Renderer;
+
 void renderer_window_hints(void);
-bool renderer_create(Renderer *,struct GLFWwindow *,FILE *);
-bool renderer_upload(Renderer *,const Scene *);
-bool renderer_draw(Renderer *,const Scene *,const Settings *);
-bool renderer_present(Renderer *);
-bool renderer_read_bgr(Renderer *,unsigned char *pixels,size_t stride);
-void renderer_destroy(Renderer *);
+bool renderer_create(Renderer *renderer, struct GLFWwindow *window, FILE *log);
+bool renderer_upload(Renderer *renderer, const Scene *scene);
+bool renderer_draw(Renderer *renderer, const Scene *scene, const Settings *settings);
+bool renderer_present(Renderer *renderer);
+bool renderer_read_bgr(Renderer *renderer, unsigned char *pixels, size_t stride);
+void renderer_destroy(Renderer *renderer);
 #endif
