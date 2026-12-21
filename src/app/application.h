@@ -3,12 +3,12 @@
 
 #include <windows.h>
 #include <shellapi.h>
-#include "desktop.h"
-#include "panel.h"
-#include "renderer.h"
-#include "renderer_backend.h"
-#include "scene.h"
-#include "settings.h"
+#include "platform/desktop.h"
+#include "ui/panel.h"
+#include "render/renderer.h"
+#include "render/renderer_backend.h"
+#include "scene/scene.h"
+#include "config/settings.h"
 
 #define TRAY_MESSAGE (WM_APP + 10)
 
@@ -58,11 +58,8 @@ typedef struct
 } Application;
 
 void application_log(const char *message);
-bool application_request_renderer(
-    Application *application,
-    RendererBackend backend,
-    bool open_settings
-);
+bool application_request_renderer(Application *application, RendererBackend backend,
+                                  bool open_settings);
 void update_cursor(Scene *scene, struct GLFWwindow *window, float delta, float strength);
 
 void tray_add(Application *application);

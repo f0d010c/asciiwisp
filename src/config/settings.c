@@ -1,14 +1,12 @@
 #include "settings.h"
-#include "scene.h"
+#include "scene/scene.h"
 #include <wchar.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <errno.h>
 
 const DensityPreset settings_densities[SETTINGS_DENSITY_COUNT] = {
-    { 7, 11, L"Fine characters" },
-    { 9, 13, L"Normal characters" },
-    { 12, 18, L"Large characters" }
+    { 7, 11, L"Fine characters" }, { 9, 13, L"Normal characters" }, { 12, 18, L"Large characters" }
 };
 
 const int settings_frame_rates[SETTINGS_FPS_COUNT] = { 30, 60, 120, 180 };
@@ -125,25 +123,27 @@ uint32_t *settings_seed_history(const Settings *settings, int scene, size_t *cou
 
 static void record_seed(const Settings *settings, int scene, uint32_t seed)
 {
-    size_t count = 0;
-    uint32_t *values = settings_seed_history(settings, scene, &count);
-    for (size_t i = 0; i < count; i++)
+    WCHAR path[MAX_PATH];
+    history_path(settings, path);
+    FILE *file = _wfopen(path, L"a+");
+    if (!file)
     {
-        if (values[i] == seed)
+        return;
+    }
+    rewind(file);
+    char line[96];
+    int id;
+    unsigned value;
+    while (fgets(line, sizeof line, file))
+    {
+        if (sscanf(line, "%d %u", &id, &value) == 2 && id == scene && value == seed)
         {
-            free(values);
+            fclose(file);
             return;
         }
     }
-    free(values);
-    WCHAR path[MAX_PATH];
-    history_path(settings, path);
-    FILE *file = _wfopen(path, L"a");
-    if (file)
-    {
-        fprintf(file, "%d %u\n", scene, seed);
-        fclose(file);
-    }
+    fprintf(file, "%d %u\n", scene, seed);
+    fclose(file);
 }
 
 void settings_select_seed(Settings *settings, uint32_t seed)
@@ -291,12 +291,8 @@ static bool write_values(const Settings *settings, const WCHAR *path)
     {
         WCHAR key[24], value[32];
         swprintf(key, 24, L"seed_%d", i);
-        swprintf(
-            value,
-            32,
-            L"%u",
-            i == settings->scene ? settings->seed : settings->scene_seeds[i]
-        );
+        swprintf(value, 32, L"%u",
+                 i == settings->scene ? settings->seed : settings->scene_seeds[i]);
         ok &= WritePrivateProfileStringW(L"wallpaper", key, value, path) != 0;
     }
     WCHAR seed[32];
@@ -324,12 +320,8 @@ bool settings_save_preset(const Settings *settings, const WCHAR *path)
     return ok;
 }
 
-static bool has_integer(
-    const WCHAR *path,
-    const WCHAR *key,
-    unsigned long minimum,
-    unsigned long maximum
-)
+static bool has_integer(const WCHAR *path, const WCHAR *key, unsigned long minimum,
+                        unsigned long maximum)
 {
     WCHAR text[48], *end = NULL;
     if (!GetPrivateProfileStringW(L"wallpaper", key, L"", text, 48, path))
@@ -427,14 +419,8 @@ bool settings_set_startup(bool enabled)
         WCHAR exe[MAX_PATH], command[MAX_PATH + 40];
         GetModuleFileNameW(NULL, exe, MAX_PATH);
         swprintf(command, MAX_PATH + 40, L"\"%ls\" --wallpaper", exe);
-        result = RegSetValueExW(
-            key,
-            run_name,
-            0,
-            REG_SZ,
-            (const BYTE *)command,
-            (DWORD)((wcslen(command) + 1) * sizeof(WCHAR))
-        );
+        result = RegSetValueExW(key, run_name, 0, REG_SZ, (const BYTE *)command,
+                                (DWORD)((wcslen(command) + 1) * sizeof(WCHAR)));
     }
     else
     {

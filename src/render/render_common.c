@@ -31,22 +31,9 @@ unsigned char *renderer_atlas_pixels(void)
         return NULL;
     }
     HGDIOBJ old_bitmap = SelectObject(dc, bitmap);
-    HFONT font = CreateFontW(
-        -23,
-        0,
-        0,
-        0,
-        FW_MEDIUM,
-        FALSE,
-        FALSE,
-        FALSE,
-        DEFAULT_CHARSET,
-        OUT_DEFAULT_PRECIS,
-        CLIP_DEFAULT_PRECIS,
-        ANTIALIASED_QUALITY,
-        FIXED_PITCH | FF_MODERN,
-        L"Consolas"
-    );
+    HFONT font = CreateFontW(-23, 0, 0, 0, FW_MEDIUM, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                             OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+                             FIXED_PITCH | FF_MODERN, L"Consolas");
     if (!font)
     {
         SelectObject(dc, old_bitmap);
@@ -123,16 +110,14 @@ void renderer_frame_uniforms(RenderUniforms *uniforms, const Scene *scene, const
     uniforms->mouse_pos[0] = scene->mouse_x;
     uniforms->mouse_pos[1] = scene->mouse_y;
     uniforms->mouse_strength = scene->mouse_strength;
-    const float palette[4][3] = { { 1, .77f, .35f },
-                                  { .70f, .86f, 1 },
-                                  { .69f, .95f, .48f },
-                                  { .38f, .76f, .37f } };
-    float phase = fmodf(
-        scene->clock / ((float)options->season_minutes * 60) * 4 + (float)(scene->theme == 1   ? 2
-                                                                           : scene->theme == 2 ? 1
-                                                                                               : 0),
-        4
-    );
+    const float palette[4][3] = {
+        { 1, .77f, .35f }, { .70f, .86f, 1 }, { .69f, .95f, .48f }, { .38f, .76f, .37f }
+    };
+    float phase = fmodf(scene->clock / ((float)options->season_minutes * 60) * 4 +
+                            (float)(scene->theme == 1   ? 2
+                                    : scene->theme == 2 ? 1
+                                                        : 0),
+                        4);
     int current = (int)phase, next = (current + 1) % 4;
     float blend = phase - (float)current;
     blend = blend * blend * (3 - 2 * blend);
@@ -159,28 +144,12 @@ void renderer_clear_color(float color[4], int scene)
 }
 
 // Keep the previous CPU scene until the new one has been generated and uploaded.
-bool renderer_rebuild_scene(
-    Renderer *renderer,
-    Scene *scene,
-    int width,
-    int height,
-    int cell_width,
-    int cell_height,
-    const Settings *settings,
-    float clock
-)
+bool renderer_rebuild_scene(Renderer *renderer, Scene *scene, int width, int height, int cell_width,
+                            int cell_height, const Settings *settings, float clock)
 {
     Scene next;
-    if (!scene_create(
-            &next,
-            width,
-            height,
-            cell_width,
-            cell_height,
-            settings->seed,
-            settings->theme,
-            settings->scene
-        ))
+    if (!scene_create(&next, width, height, cell_width, cell_height, settings->seed,
+                      settings->theme, settings->scene))
     {
         return false;
     }

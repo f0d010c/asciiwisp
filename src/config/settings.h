@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
-#include "scene.h"
+#include "scene/scene.h"
 
 typedef struct
 {

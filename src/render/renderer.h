@@ -1,7 +1,7 @@
 #ifndef RENDERER_H
 #define RENDERER_H
-#include "scene.h"
-#include "settings.h"
+#include "scene/scene.h"
+#include "config/settings.h"
 #include <stdbool.h>
 #include <stdio.h>
 #ifndef ASCIIWISP_D3D11
@@ -33,16 +33,8 @@ typedef struct
 void renderer_window_hints(void);
 bool renderer_create(Renderer *renderer, struct GLFWwindow *window, FILE *log);
 bool renderer_upload(Renderer *renderer, const Scene *scene);
-bool renderer_rebuild_scene(
-    Renderer *renderer,
-    Scene *scene,
-    int width,
-    int height,
-    int cell_width,
-    int cell_height,
-    const Settings *settings,
-    float clock
-);
+bool renderer_rebuild_scene(Renderer *renderer, Scene *scene, int width, int height, int cell_width,
+                            int cell_height, const Settings *settings, float clock);
 bool renderer_draw(Renderer *renderer, const Scene *scene, const Settings *settings);
 bool renderer_present(Renderer *renderer);
 bool renderer_read_bgr(Renderer *renderer, unsigned char *pixels, size_t stride);

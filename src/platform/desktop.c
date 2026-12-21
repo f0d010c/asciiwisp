@@ -58,8 +58,7 @@ static bool raised_order_valid(HWND parent, HWND worker, HWND window)
     // The wallpaper host belongs between the desktop icons and WorkerW.
     bool behind_icons = false;
     bool behind_window = false;
-    for (HWND sibling = GetWindow(parent, GW_CHILD);
-         sibling;
+    for (HWND sibling = GetWindow(parent, GW_CHILD); sibling;
          sibling = GetWindow(sibling, GW_HWNDNEXT))
     {
         if (sibling == icons)
@@ -98,8 +97,7 @@ static bool desktop_occludes_foreground(HWND parent)
         return false;
     }
 
-    for (HWND above = GetWindow(foreground, GW_HWNDPREV);
-         above;
+    for (HWND above = GetWindow(foreground, GW_HWNDPREV); above;
          above = GetWindow(above, GW_HWNDPREV))
     {
         if (above == root)
@@ -111,7 +109,8 @@ static bool desktop_occludes_foreground(HWND parent)
     return false;
 }
 
-static LRESULT CALLBACK wallpaper_host_proc(HWND window, UINT message, WPARAM w_param, LPARAM l_param)
+static LRESULT CALLBACK wallpaper_host_proc(HWND window, UINT message, WPARAM w_param,
+                                            LPARAM l_param)
 {
     switch (message)
     {
@@ -143,19 +142,10 @@ static HWND create_wallpaper_host(HWND parent, RECT monitor)
     }
 
     HWND host = CreateWindowExW(
-        WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-        class_name,
-        L"AsciiWisp Wallpaper Host",
-        WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_DISABLED,
-        monitor.left,
-        monitor.top,
-        monitor.right - monitor.left,
-        monitor.bottom - monitor.top,
-        NULL,
-        NULL,
-        instance,
-        NULL
-    );
+        WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, class_name,
+        L"AsciiWisp Wallpaper Host", WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_DISABLED,
+        monitor.left, monitor.top, monitor.right - monitor.left, monitor.bottom - monitor.top, NULL,
+        NULL, instance, NULL);
     if (!host)
     {
         return NULL;
@@ -171,15 +161,9 @@ static HWND create_wallpaper_host(HWND parent, RECT monitor)
     MapWindowPoints(HWND_DESKTOP, parent, &position, 1);
     HWND icons = FindWindowExW(parent, NULL, L"SHELLDLL_DefView", NULL);
     if (parent_failed || !icons || !SetLayeredWindowAttributes(host, 0, 255, LWA_ALPHA) ||
-        !SetWindowPos(
-            host,
-            icons,
-            position.x,
-            position.y,
-            monitor.right - monitor.left,
-            monitor.bottom - monitor.top,
-            SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW | SWP_FRAMECHANGED
-        ))
+        !SetWindowPos(host, icons, position.x, position.y, monitor.right - monitor.left,
+                      monitor.bottom - monitor.top,
+                      SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW | SWP_FRAMECHANGED))
     {
         DestroyWindow(host);
         return NULL;
@@ -202,10 +186,9 @@ bool desktop_attach(Desktop *desktop, HWND window)
         return false;
     }
 
-    bool raised =
-        GetParent(worker) == progman &&
-        (GetWindowLongPtrW(progman, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP) &&
-        FindWindowExW(progman, NULL, L"SHELLDLL_DefView", NULL);
+    bool raised = GetParent(worker) == progman &&
+                  (GetWindowLongPtrW(progman, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP) &&
+                  FindWindowExW(progman, NULL, L"SHELLDLL_DefView", NULL);
     HWND parent = raised ? progman : worker;
     MONITORINFO monitor_info = { sizeof monitor_info };
     if (!GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor_info))
@@ -223,18 +206,13 @@ bool desktop_attach(Desktop *desktop, HWND window)
 
     HWND render_parent = host ? host : parent;
     LONG_PTR original_style = GetWindowLongPtrW(window, GWL_STYLE);
-    SetWindowLongPtrW(
-        window,
-        GWL_STYLE,
-        (original_style & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU)) | WS_CHILD |
-            WS_CLIPSIBLINGS | WS_DISABLED
-    );
+    SetWindowLongPtrW(window, GWL_STYLE,
+                      (original_style & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU)) |
+                          WS_CHILD | WS_CLIPSIBLINGS | WS_DISABLED);
     LONG_PTR extended_style = GetWindowLongPtrW(window, GWL_EXSTYLE);
-    SetWindowLongPtrW(
-        window,
-        GWL_EXSTYLE,
-        (extended_style & ~WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT
-    );
+    SetWindowLongPtrW(window, GWL_EXSTYLE,
+                      (extended_style & ~WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+                          WS_EX_TRANSPARENT);
 
     SetLastError(0);
     HWND previous_parent = SetParent(window, render_parent);
@@ -251,16 +229,12 @@ bool desktop_attach(Desktop *desktop, HWND window)
 
     POINT position = { monitor_info.rcMonitor.left, monitor_info.rcMonitor.top };
     MapWindowPoints(HWND_DESKTOP, render_parent, &position, 1);
-    bool positioned = SetWindowPos(
-        window,
-        HWND_BOTTOM,
-        position.x,
-        position.y,
-        monitor_info.rcMonitor.right - monitor_info.rcMonitor.left,
-        monitor_info.rcMonitor.bottom - monitor_info.rcMonitor.top,
-        SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_FRAMECHANGED |
-            (host ? SWP_SHOWWINDOW : SWP_HIDEWINDOW)
-    ) && (!host || raised_order_valid(parent, worker, host));
+    bool positioned = SetWindowPos(window, HWND_BOTTOM, position.x, position.y,
+                                   monitor_info.rcMonitor.right - monitor_info.rcMonitor.left,
+                                   monitor_info.rcMonitor.bottom - monitor_info.rcMonitor.top,
+                                   SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_FRAMECHANGED |
+                                       (host ? SWP_SHOWWINDOW : SWP_HIDEWINDOW)) &&
+                      (!host || raised_order_valid(parent, worker, host));
     if (!positioned || GetParent(window) != render_parent)
     {
         ShowWindow(window, SW_HIDE);
@@ -292,10 +266,8 @@ bool desktop_maintain(Desktop *desktop, HWND window)
 
     HWND surface = desktop->host ? desktop->host : window;
     HWND render_parent = desktop->host ? desktop->host : desktop->parent;
-    bool safe =
-        IsWindow(desktop->parent) &&
-        GetParent(window) == render_parent &&
-        IsWindowVisible(desktop->parent);
+    bool safe = IsWindow(desktop->parent) && GetParent(window) == render_parent &&
+                IsWindowVisible(desktop->parent);
     if (safe && desktop->raised)
     {
         // Explorer can reorder these windows. Check their order without moving them.
@@ -322,30 +294,16 @@ bool desktop_maintain(Desktop *desktop, HWND window)
 
     if (safe && desktop->host && !(GetWindowLongPtrW(window, GWL_STYLE) & WS_VISIBLE))
     {
-        safe = SetWindowPos(
-            window,
-            NULL,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER |
-                SWP_SHOWWINDOW
-        ) != 0;
+        safe = SetWindowPos(window, NULL, 0, 0, 0, 0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                                SWP_NOOWNERZORDER | SWP_SHOWWINDOW) != 0;
     }
 
     if (safe && !shown)
     {
-        safe = SetWindowPos(
-            surface,
-            NULL,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER |
-                SWP_SHOWWINDOW
-        ) != 0;
+        safe = SetWindowPos(surface, NULL, 0, 0, 0, 0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                                SWP_NOOWNERZORDER | SWP_SHOWWINDOW) != 0;
     }
 
     return safe;
@@ -402,10 +360,8 @@ static BOOL CALLBACK subtract_window(HWND window, LPARAM data)
     WCHAR class_name[128];
     GetClassNameW(window, class_name, 128);
     // Shell windows and our own controller do not cover the wallpaper.
-    if (!wcscmp(class_name, L"Progman") ||
-        !wcscmp(class_name, L"WorkerW") ||
-        !wcscmp(class_name, L"Shell_TrayWnd") ||
-        !wcscmp(class_name, L"Shell_SecondaryTrayWnd") ||
+    if (!wcscmp(class_name, L"Progman") || !wcscmp(class_name, L"WorkerW") ||
+        !wcscmp(class_name, L"Shell_TrayWnd") || !wcscmp(class_name, L"Shell_SecondaryTrayWnd") ||
         !wcscmp(class_name, L"DesktopWallpaperController"))
     {
         return TRUE;
@@ -418,19 +374,17 @@ static BOOL CALLBACK subtract_window(HWND window, LPARAM data)
     }
 
     DWORD cloaked = 0;
-    if (SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof cloaked)) && cloaked)
+    if (SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof cloaked)) &&
+        cloaked)
     {
         return TRUE;
     }
 
     RECT window_bounds;
     RECT intersection;
-    if (FAILED(DwmGetWindowAttribute(
-            window,
-            DWMWA_EXTENDED_FRAME_BOUNDS,
-            &window_bounds,
-            sizeof window_bounds
-        )) && !GetWindowRect(window, &window_bounds))
+    if (FAILED(DwmGetWindowAttribute(window, DWMWA_EXTENDED_FRAME_BOUNDS, &window_bounds,
+                                     sizeof window_bounds)) &&
+        !GetWindowRect(window, &window_bounds))
     {
         return TRUE;
     }
@@ -467,20 +421,14 @@ DesktopVisibility desktop_visibility(const Desktop *desktop, HWND window)
     }
 
     MONITORINFO monitor_info = { sizeof monitor_info };
-    if (!GetMonitorInfoW(
-            MonitorFromRect(&desktop->monitor, MONITOR_DEFAULTTOPRIMARY),
-            &monitor_info
-        ))
+    if (!GetMonitorInfoW(MonitorFromRect(&desktop->monitor, MONITOR_DEFAULTTOPRIMARY),
+                         &monitor_info))
     {
         return DESKTOP_VISIBLE;
     }
 
-    VisibilityQuery query = {
-        window,
-        monitor_info.rcWork,
-        CreateRectRgnIndirect(&monitor_info.rcWork),
-        false
-    };
+    VisibilityQuery query = { window, monitor_info.rcWork,
+                              CreateRectRgnIndirect(&monitor_info.rcWork), false };
     if (!query.remaining)
     {
         return DESKTOP_PARTIAL;

@@ -1,7 +1,7 @@
 #ifndef RENDER_COMMON_H
 #define RENDER_COMMON_H
-#include "scene.h"
-#include "settings.h"
+#include "scene/scene.h"
+#include "config/settings.h"
 
 #define TILE_W 24
 #define TILE_H 32
@@ -24,10 +24,7 @@ typedef struct
 } RenderUniforms;
 
 unsigned char *renderer_atlas_pixels(void);
-void renderer_frame_uniforms(
-    RenderUniforms *uniforms,
-    const Scene *scene,
-    const Settings *settings
-);
+void renderer_frame_uniforms(RenderUniforms *uniforms, const Scene *scene,
+                             const Settings *settings);
 void renderer_clear_color(float color[4], int scene);
 #endif

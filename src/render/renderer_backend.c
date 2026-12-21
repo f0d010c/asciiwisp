@@ -1,5 +1,5 @@
 #include "renderer_backend.h"
-#include "settings.h"
+#include "config/settings.h"
 #include <wchar.h>
 
 RendererBackend renderer_backend_current(void)
@@ -38,11 +38,9 @@ bool renderer_backend_path(RendererBackend backend, WCHAR path[MAX_PATH])
     else
     {
         settings_exe_dir(path);
-        if (wcscat_s(
-                path,
-                MAX_PATH,
-                backend == RENDERER_BACKEND_D3D11 ? L"\\AsciiWispD3D11.exe" : L"\\AsciiWisp.exe"
-            ))
+        if (wcscat_s(path, MAX_PATH,
+                     backend == RENDERER_BACKEND_D3D11 ? L"\\AsciiWispD3D11.exe"
+                                                       : L"\\AsciiWisp.exe"))
         {
             return false;
         }
@@ -80,10 +78,6 @@ bool renderer_backend_save_preference(RendererBackend backend)
 {
     WCHAR path[MAX_PATH];
     return backend >= 0 && backend < RENDERER_BACKEND_COUNT && preference_path(path) &&
-           WritePrivateProfileStringW(
-               L"application",
-               L"renderer",
-               renderer_backend_argument(backend),
-               path
-           ) != 0;
+           WritePrivateProfileStringW(L"application", L"renderer",
+                                      renderer_backend_argument(backend), path) != 0;
 }

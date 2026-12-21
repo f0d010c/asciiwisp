@@ -97,8 +97,7 @@ float scene_noise(float x, float y, uint32_t seed)
     return scene_mix(
         scene_mix(scene_cell_noise(ix, iy, seed), scene_cell_noise(ix + 1, iy, seed), tx),
         scene_mix(scene_cell_noise(ix, iy + 1, seed), scene_cell_noise(ix + 1, iy + 1, seed), tx),
-        ty
-    );
+        ty);
 }
 
 bool scene_append(Scene *scene, Glyph glyph)
@@ -124,11 +123,9 @@ static void cluster(Tree *tree, float x, float y, float radius)
     {
         return;
     }
-    tree->clusters[tree->cn++] = (Cluster){ x,
-                                            y,
-                                            radius * between(&tree->rng, 0.9f, 1.65f),
-                                            radius * between(&tree->rng, 0.65f, 1.12f),
-                                            randomf(&tree->rng) };
+    tree->clusters[tree->cn++] =
+        (Cluster){ x, y, radius * between(&tree->rng, 0.9f, 1.65f),
+                   radius * between(&tree->rng, 0.65f, 1.12f), randomf(&tree->rng) };
 }
 
 static void twig(Tree *tree, float x, float y, float angle, float length, float radius, int depth)
@@ -150,24 +147,10 @@ static void twig(Tree *tree, float x, float y, float angle, float length, float 
         return;
     }
     float d = angle > 0 ? 1.0f : -1.0f;
-    twig(
-        tree,
-        ex,
-        ey,
-        angle + bend - d * between(&tree->rng, 0.28f, 0.52f),
-        length * between(&tree->rng, 0.48f, 0.69f),
-        radius * 0.5f,
-        depth - 1
-    );
-    twig(
-        tree,
-        mx,
-        my,
-        angle + d * between(&tree->rng, 0.34f, 0.76f),
-        length * between(&tree->rng, 0.45f, 0.61f),
-        radius * 0.43f,
-        depth - 1
-    );
+    twig(tree, ex, ey, angle + bend - d * between(&tree->rng, 0.28f, 0.52f),
+         length * between(&tree->rng, 0.48f, 0.69f), radius * 0.5f, depth - 1);
+    twig(tree, mx, my, angle + d * between(&tree->rng, 0.34f, 0.76f),
+         length * between(&tree->rng, 0.45f, 0.61f), radius * 0.43f, depth - 1);
     if (depth <= 2)
     {
         cluster(tree, ex, ey, between(&tree->rng, 0.035f, 0.06f));
@@ -197,15 +180,8 @@ static void generate_tree(Tree *tree, uint32_t seed, bool sakura)
             twig(tree, x, y, a + between(&tree->rng, -0.12f, 0.12f), l, ra * 0.53f, 3);
             if (i >= 4 && i <= 8)
             {
-                twig(
-                    tree,
-                    x,
-                    y,
-                    -side * between(&tree->rng, 0.7f, 1.08f),
-                    l * 0.83f,
-                    ra * 0.46f,
-                    2
-                );
+                twig(tree, x, y, -side * between(&tree->rng, 0.7f, 1.08f), l * 0.83f, ra * 0.46f,
+                     2);
             }
         }
         px = x;
@@ -227,12 +203,8 @@ static void generate_tree(Tree *tree, uint32_t seed, bool sakura)
     for (int i = 0; i < 8; i++)
     {
         float side = (i & 1) ? -1.0f : 1.0f;
-        cluster(
-            tree,
-            side * between(&tree->rng, .12f, .25f),
-            between(&tree->rng, .44f, .67f),
-            between(&tree->rng, .048f, .074f)
-        );
+        cluster(tree, side * between(&tree->rng, .12f, .25f), between(&tree->rng, .44f, .67f),
+                between(&tree->rng, .048f, .074f));
     }
     for (int i = 0; i < 5 && tree->bn < MAX_BRANCHES; i++)
     {
@@ -439,8 +411,8 @@ static bool make_forest(Scene *scene, uint32_t seed)
                 float bright =
                     scene_clamp(.06f + tex * .47f + lc * .20f + r * .21f + light * .28f, .05f, 1);
                 palette(scene->theme, sakura, bright, &g.red, &g.green, &g.blue);
-                g.glyph = (float)(unsigned char
-                )leaves[scene_hash(col, row, seed + 9) % (sizeof leaves - 1)];
+                g.glyph = (float)(unsigned char)
+                    leaves[scene_hash(col, row, seed + 9) % (sizeof leaves - 1)];
                 g.alpha = scene_mix(.47f, .98f, scene_clamp(cov * 1.8f + q * .44f, 0, 1));
                 g.kind = 2;
             }
@@ -451,8 +423,8 @@ static bool make_forest(Scene *scene, uint32_t seed)
                 if (y < hill && y > hill - .105f && r < .24f * expf((y - hill) * 15))
                 {
                     float close = scene_clamp(1 + (y - hill) * 10, 0, 1);
-                    g.glyph = (float)(unsigned char
-                    )grass[scene_hash(col, row, seed + 4) % (sizeof grass - 1)];
+                    g.glyph = (float)(unsigned char)
+                        grass[scene_hash(col, row, seed + 4) % (sizeof grass - 1)];
                     g.red = scene_mix(.10f, .59f, close * q);
                     g.green = g.red * .61f;
                     g.blue = g.red * .30f;
@@ -460,14 +432,8 @@ static bool make_forest(Scene *scene, uint32_t seed)
                     if (sakura && q > .66f && fabsf(x) < .48f)
                     {
                         g.glyph = (float)(unsigned char)".+*o"[scene_hash(col, row, seed + 19) % 4];
-                        palette(
-                            scene->theme,
-                            true,
-                            .24f + close * q * .29f,
-                            &g.red,
-                            &g.green,
-                            &g.blue
-                        );
+                        palette(scene->theme, true, .24f + close * q * .29f, &g.red, &g.green,
+                                &g.blue);
                         g.alpha = .52f;
                     }
                 }
@@ -493,8 +459,8 @@ static bool make_forest(Scene *scene, uint32_t seed)
                 else if (y > .055f && r < (q > .995f ? .12f : .018f))
                 {
                     float b = scene_mix(.19f, .89f, q * q);
-                    g.glyph = (float)(unsigned char
-                    )stars[scene_hash(col, row, seed + 6) % (sizeof stars - 1)];
+                    g.glyph = (float)(unsigned char)
+                        stars[scene_hash(col, row, seed + 6) % (sizeof stars - 1)];
                     g.red = b * .94f;
                     g.green = b * .91f;
                     g.blue = b;
@@ -565,16 +531,8 @@ static void reset_firefly(Scene *scene, Firefly *firefly)
     firefly->brightness = between(r, .45f, .95f);
 }
 
-bool scene_create(
-    Scene *scene,
-    int width,
-    int height,
-    int cell_width,
-    int cell_height,
-    uint32_t seed,
-    int theme,
-    int scene_id
-)
+bool scene_create(Scene *scene, int width, int height, int cell_width, int cell_height,
+                  uint32_t seed, int theme, int scene_id)
 {
     memset(scene, 0, sizeof *scene);
     scene->width = width;

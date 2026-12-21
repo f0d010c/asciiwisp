@@ -33,10 +33,8 @@ typedef struct D3DRendererState
     FILE *log;
 } D3DRendererState;
 
-_Static_assert(
-    sizeof(RenderUniforms) == 64,
-    "HLSL constant buffer layout must match RenderUniforms"
-);
+_Static_assert(sizeof(RenderUniforms) == 64,
+               "HLSL constant buffer layout must match RenderUniforms");
 
 // Direct3D resources all expose the IUnknown Release method.
 static void release_com(void *object)
@@ -65,18 +63,8 @@ static ID3DBlob *compile_shader(D3DRendererState *state, const char *entry, cons
 {
     ID3DBlob *code = NULL, *errors = NULL;
     HRESULT result = D3DCompile(
-        shader_source,
-        strlen(shader_source),
-        "AsciiWisp D3D11 shader",
-        NULL,
-        NULL,
-        entry,
-        target,
-        D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_OPTIMIZATION_LEVEL3,
-        0,
-        &code,
-        &errors
-    );
+        shader_source, strlen(shader_source), "AsciiWisp D3D11 shader", NULL, NULL, entry, target,
+        D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors);
     if (errors)
     {
         if (state->log)
@@ -103,61 +91,30 @@ static bool create_shaders(D3DRendererState *state)
         release_com(ps);
         return false;
     }
-    D3D11_INPUT_ELEMENT_DESC layout[] = { { "POSITION",
-                                            0,
-                                            DXGI_FORMAT_R32G32B32_FLOAT,
-                                            0,
-                                            (UINT)offsetof(Glyph, x),
-                                            D3D11_INPUT_PER_INSTANCE_DATA,
-                                            1 },
-                                          { "COLOR",
-                                            0,
-                                            DXGI_FORMAT_R32G32B32A32_FLOAT,
-                                            0,
-                                            (UINT)offsetof(Glyph, red),
-                                            D3D11_INPUT_PER_INSTANCE_DATA,
-                                            1 },
-                                          { "TEXCOORD",
-                                            0,
-                                            DXGI_FORMAT_R32G32_FLOAT,
-                                            0,
-                                            (UINT)offsetof(Glyph, kind),
-                                            D3D11_INPUT_PER_INSTANCE_DATA,
-                                            1 } };
-    bool ok = checked(
-                  state,
-                  ID3D11Device_CreateVertexShader(
-                      state->device,
-                      ID3D10Blob_GetBufferPointer(vs),
-                      ID3D10Blob_GetBufferSize(vs),
-                      NULL,
-                      &state->vertex_shader
-                  ),
-                  "vertex shader"
-              ) &&
-              checked(
-                  state,
-                  ID3D11Device_CreatePixelShader(
-                      state->device,
-                      ID3D10Blob_GetBufferPointer(ps),
-                      ID3D10Blob_GetBufferSize(ps),
-                      NULL,
-                      &state->pixel_shader
-                  ),
-                  "pixel shader"
-              ) &&
-              checked(
-                  state,
-                  ID3D11Device_CreateInputLayout(
-                      state->device,
-                      layout,
-                      (UINT)(sizeof layout / sizeof layout[0]),
-                      ID3D10Blob_GetBufferPointer(vs),
-                      ID3D10Blob_GetBufferSize(vs),
-                      &state->layout
-                  ),
-                  "input layout"
-              );
+    D3D11_INPUT_ELEMENT_DESC layout[] = {
+        { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, (UINT)offsetof(Glyph, x),
+          D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, (UINT)offsetof(Glyph, red),
+          D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, (UINT)offsetof(Glyph, kind),
+          D3D11_INPUT_PER_INSTANCE_DATA, 1 }
+    };
+    bool ok =
+        checked(state,
+                ID3D11Device_CreateVertexShader(state->device, ID3D10Blob_GetBufferPointer(vs),
+                                                ID3D10Blob_GetBufferSize(vs), NULL,
+                                                &state->vertex_shader),
+                "vertex shader") &&
+        checked(state,
+                ID3D11Device_CreatePixelShader(state->device, ID3D10Blob_GetBufferPointer(ps),
+                                               ID3D10Blob_GetBufferSize(ps), NULL,
+                                               &state->pixel_shader),
+                "pixel shader") &&
+        checked(state,
+                ID3D11Device_CreateInputLayout(
+                    state->device, layout, (UINT)(sizeof layout / sizeof layout[0]),
+                    ID3D10Blob_GetBufferPointer(vs), ID3D10Blob_GetBufferSize(vs), &state->layout),
+                "input layout");
     ID3D10Blob_Release(vs);
     ID3D10Blob_Release(ps);
     return ok;
@@ -189,12 +146,8 @@ static bool create_atlas(D3DRendererState *state)
     {
         return false;
     }
-    result = ID3D11Device_CreateShaderResourceView(
-        state->device,
-        (ID3D11Resource *)texture,
-        NULL,
-        &state->atlas
-    );
+    result = ID3D11Device_CreateShaderResourceView(state->device, (ID3D11Resource *)texture, NULL,
+                                                   &state->atlas);
     ID3D11Texture2D_Release(texture);
     return checked(state, result, "glyph atlas view");
 }
@@ -225,26 +178,17 @@ static bool create_states(D3DRendererState *state)
     rasterizer.FillMode = D3D11_FILL_SOLID;
     rasterizer.CullMode = D3D11_CULL_NONE;
     rasterizer.DepthClipEnable = TRUE;
-    return checked(
-               state,
-               ID3D11Device_CreateBuffer(state->device, &uniform_desc, NULL, &state->constants),
-               "constants"
-           ) &&
-           checked(
-               state,
-               ID3D11Device_CreateSamplerState(state->device, &sampler, &state->sampler),
-               "sampler"
-           ) &&
-           checked(
-               state,
-               ID3D11Device_CreateBlendState(state->device, &blend, &state->blend),
-               "blend state"
-           ) &&
+    return checked(state,
+                   ID3D11Device_CreateBuffer(state->device, &uniform_desc, NULL, &state->constants),
+                   "constants") &&
+           checked(state, ID3D11Device_CreateSamplerState(state->device, &sampler, &state->sampler),
+                   "sampler") &&
+           checked(state, ID3D11Device_CreateBlendState(state->device, &blend, &state->blend),
+                   "blend state") &&
            checked(
                state,
                ID3D11Device_CreateRasterizerState(state->device, &rasterizer, &state->rasterizer),
-               "rasterizer state"
-           );
+               "rasterizer state");
 }
 
 static bool resize_target(D3DRendererState *state, int width, int height)
@@ -255,41 +199,23 @@ static bool resize_target(D3DRendererState *state, int width, int height)
         ID3D11RenderTargetView_Release(state->target);
         state->target = NULL;
     }
-    if (!checked(
-            state,
-            IDXGISwapChain_ResizeBuffers(
-                state->swap_chain,
-                0,
-                (UINT)width,
-                (UINT)height,
-                DXGI_FORMAT_UNKNOWN,
-                0
-            ),
-            "resize"
-        ))
+    if (!checked(state,
+                 IDXGISwapChain_ResizeBuffers(state->swap_chain, 0, (UINT)width, (UINT)height,
+                                              DXGI_FORMAT_UNKNOWN, 0),
+                 "resize"))
     {
         return false;
     }
     ID3D11Texture2D *back_buffer = NULL;
-    if (!checked(
-            state,
-            IDXGISwapChain_GetBuffer(
-                state->swap_chain,
-                0,
-                &IID_ID3D11Texture2D,
-                (void **)&back_buffer
-            ),
-            "back buffer"
-        ))
+    if (!checked(state,
+                 IDXGISwapChain_GetBuffer(state->swap_chain, 0, &IID_ID3D11Texture2D,
+                                          (void **)&back_buffer),
+                 "back buffer"))
     {
         return false;
     }
     HRESULT result = ID3D11Device_CreateRenderTargetView(
-        state->device,
-        (ID3D11Resource *)back_buffer,
-        NULL,
-        &state->target
-    );
+        state->device, (ID3D11Resource *)back_buffer, NULL, &state->target);
     ID3D11Texture2D_Release(back_buffer);
     return checked(state, result, "render target");
 }
@@ -319,24 +245,13 @@ bool renderer_create(Renderer *renderer, GLFWwindow *window, FILE *log)
     swap.Windowed = TRUE;
     // The desktop-hosted window uses the bitblt presentation path.
     swap.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
-    const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0,
-                                         D3D_FEATURE_LEVEL_10_1,
+    const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1,
                                          D3D_FEATURE_LEVEL_10_0 };
     D3D_FEATURE_LEVEL level;
     HRESULT result = D3D11CreateDeviceAndSwapChain(
-        NULL,
-        D3D_DRIVER_TYPE_HARDWARE,
-        NULL,
-        D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-        levels,
-        (UINT)(sizeof levels / sizeof levels[0]),
-        D3D11_SDK_VERSION,
-        &swap,
-        &state->swap_chain,
-        &state->device,
-        &level,
-        &state->context
-    );
+        NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
+        (UINT)(sizeof levels / sizeof levels[0]), D3D11_SDK_VERSION, &swap, &state->swap_chain,
+        &state->device, &level, &state->context);
     if (!checked(state, result, "device and swap chain") || !create_shaders(state) ||
         !create_atlas(state) || !create_states(state))
     {
@@ -344,31 +259,23 @@ bool renderer_create(Renderer *renderer, GLFWwindow *window, FILE *log)
         return false;
     }
     IDXGIFactory *factory = NULL;
-    if (SUCCEEDED(IDXGISwapChain_GetParent(state->swap_chain, &IID_IDXGIFactory, (void **)&factory)
-        ))
+    if (SUCCEEDED(
+            IDXGISwapChain_GetParent(state->swap_chain, &IID_IDXGIFactory, (void **)&factory)))
     {
         IDXGIFactory_MakeWindowAssociation(factory, swap.OutputWindow, DXGI_MWA_NO_ALT_ENTER);
         IDXGIFactory_Release(factory);
     }
     if (log)
     {
-        fprintf(
-            log,
-            "Direct3D 11 | feature level %x | DXGI bitblt presentation\n",
-            (unsigned)level
-        );
+        fprintf(log, "Direct3D 11 | feature level %x | DXGI bitblt presentation\n",
+                (unsigned)level);
         fflush(log);
     }
     return true;
 }
 
-static bool create_glyph_buffer(
-    D3DRendererState *state,
-    const Glyph *glyphs,
-    size_t count,
-    bool dynamic,
-    ID3D11Buffer **buffer
-)
+static bool create_glyph_buffer(D3DRendererState *state, const Glyph *glyphs, size_t count,
+                                bool dynamic, ID3D11Buffer **buffer)
 {
     *buffer = NULL;
     if (!count)
@@ -386,11 +293,9 @@ static bool create_glyph_buffer(
     desc.CPUAccessFlags = dynamic ? D3D11_CPU_ACCESS_WRITE : 0;
     D3D11_SUBRESOURCE_DATA data = { 0 };
     data.pSysMem = glyphs;
-    return checked(
-        state,
-        ID3D11Device_CreateBuffer(state->device, &desc, dynamic ? NULL : &data, buffer),
-        "glyph buffer"
-    );
+    return checked(state,
+                   ID3D11Device_CreateBuffer(state->device, &desc, dynamic ? NULL : &data, buffer),
+                   "glyph buffer");
 }
 
 bool renderer_upload(Renderer *renderer, const Scene *scene)
@@ -455,21 +360,12 @@ bool renderer_draw(Renderer *renderer, const Scene *scene, const Settings *optio
     ID3D11DeviceContext_RSSetState(state->context, state->rasterizer);
     ID3D11DeviceContext_OMSetBlendState(state->context, state->blend, NULL, UINT_MAX);
     ID3D11DeviceContext_IASetInputLayout(state->context, state->layout);
-    ID3D11DeviceContext_IASetPrimitiveTopology(
-        state->context,
-        D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP
-    );
+    ID3D11DeviceContext_IASetPrimitiveTopology(state->context,
+                                               D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     ID3D11DeviceContext_VSSetShader(state->context, state->vertex_shader, NULL, 0);
     ID3D11DeviceContext_PSSetShader(state->context, state->pixel_shader, NULL, 0);
-    ID3D11DeviceContext_UpdateSubresource(
-        state->context,
-        (ID3D11Resource *)state->constants,
-        0,
-        NULL,
-        &uniforms,
-        0,
-        0
-    );
+    ID3D11DeviceContext_UpdateSubresource(state->context, (ID3D11Resource *)state->constants, 0,
+                                          NULL, &uniforms, 0, 0);
     ID3D11DeviceContext_VSSetConstantBuffers(state->context, 0, 1, &state->constants);
     ID3D11DeviceContext_PSSetConstantBuffers(state->context, 0, 1, &state->constants);
     ID3D11DeviceContext_PSSetShaderResources(state->context, 0, 1, &state->atlas);
@@ -478,18 +374,10 @@ bool renderer_draw(Renderer *renderer, const Scene *scene, const Settings *optio
     if (renderer->particle_count)
     {
         D3D11_MAPPED_SUBRESOURCE mapped;
-        if (!checked(
-                state,
-                ID3D11DeviceContext_Map(
-                    state->context,
-                    (ID3D11Resource *)state->particles,
-                    0,
-                    D3D11_MAP_WRITE_DISCARD,
-                    0,
-                    &mapped
-                ),
-                "particle update"
-            ))
+        if (!checked(state,
+                     ID3D11DeviceContext_Map(state->context, (ID3D11Resource *)state->particles, 0,
+                                             D3D11_MAP_WRITE_DISCARD, 0, &mapped),
+                     "particle update"))
         {
             return false;
         }
@@ -517,8 +405,7 @@ bool renderer_read_bgr(Renderer *renderer, unsigned char *pixels, size_t stride)
     if (!checked(
             state,
             IDXGISwapChain_GetBuffer(state->swap_chain, 0, &IID_ID3D11Texture2D, (void **)&source),
-            "capture source"
-        ))
+            "capture source"))
     {
         return false;
     }
@@ -528,34 +415,20 @@ bool renderer_read_bgr(Renderer *renderer, unsigned char *pixels, size_t stride)
     desc.BindFlags = 0;
     desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     desc.MiscFlags = 0;
-    if (!checked(
-            state,
-            ID3D11Device_CreateTexture2D(state->device, &desc, NULL, &staging),
-            "capture texture"
-        ))
+    if (!checked(state, ID3D11Device_CreateTexture2D(state->device, &desc, NULL, &staging),
+                 "capture texture"))
     {
         ID3D11Texture2D_Release(source);
         return false;
     }
-    ID3D11DeviceContext_CopyResource(
-        state->context,
-        (ID3D11Resource *)staging,
-        (ID3D11Resource *)source
-    );
+    ID3D11DeviceContext_CopyResource(state->context, (ID3D11Resource *)staging,
+                                     (ID3D11Resource *)source);
     ID3D11Texture2D_Release(source);
     D3D11_MAPPED_SUBRESOURCE mapped;
-    bool ok = checked(
-        state,
-        ID3D11DeviceContext_Map(
-            state->context,
-            (ID3D11Resource *)staging,
-            0,
-            D3D11_MAP_READ,
-            0,
-            &mapped
-        ),
-        "capture readback"
-    );
+    bool ok = checked(state,
+                      ID3D11DeviceContext_Map(state->context, (ID3D11Resource *)staging, 0,
+                                              D3D11_MAP_READ, 0, &mapped),
+                      "capture readback");
     if (ok)
     {
         for (int y = 0; y < renderer->height; y++)

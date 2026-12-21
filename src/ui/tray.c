@@ -1,4 +1,4 @@
-#include "application.h"
+#include "app/application.h"
 #include "resource.h"
 
 #define ID_PAUSE 100
@@ -34,14 +34,9 @@ void tray_add(Application *application)
     application->icon.uID = 1;
     application->icon.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     application->icon.uCallbackMessage = TRAY_MESSAGE;
-    application->icon.hIcon = (HICON)LoadImageW(
-        application->instance,
-        MAKEINTRESOURCEW(IDI_ASCII_TREE),
-        IMAGE_ICON,
-        GetSystemMetrics(SM_CXSMICON),
-        GetSystemMetrics(SM_CYSMICON),
-        LR_SHARED
-    );
+    application->icon.hIcon =
+        (HICON)LoadImageW(application->instance, MAKEINTRESOURCEW(IDI_ASCII_TREE), IMAGE_ICON,
+                          GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED);
     wcscpy_s(application->icon.szTip, 128, L"AsciiWisp");
     application->tray_added = Shell_NotifyIconW(NIM_ADD, &application->icon) != 0;
 }
@@ -53,14 +48,9 @@ void tray_tip(Application *application, const WCHAR *state)
         return;
     }
     application->icon.uFlags = NIF_TIP;
-    swprintf(
-        application->icon.szTip,
-        128,
-        L"AsciiWisp | %ls | %ls | %ls",
-        renderer_backend_name(renderer_backend_current()),
-        scene_name(application->settings.scene),
-        state
-    );
+    swprintf(application->icon.szTip, 128, L"AsciiWisp | %ls | %ls | %ls",
+             renderer_backend_name(renderer_backend_current()),
+             scene_name(application->settings.scene), state);
     Shell_NotifyIconW(NIM_MODIFY, &application->icon);
 }
 
@@ -108,18 +98,9 @@ static void tray_command(Application *application, UINT id)
             application->panel_requested = true;
             return;
         case ID_RENDERER_OPENGL:
-            application_request_renderer(
-                application,
-                RENDERER_BACKEND_OPENGL,
-                application->panel.window != NULL
-            );
-            return;
         case ID_RENDERER_D3D11:
-            application_request_renderer(
-                application,
-                RENDERER_BACKEND_D3D11,
-                application->panel.window != NULL
-            );
+            application_request_renderer(application, (RendererBackend)(id - ID_RENDERER_OPENGL),
+                                         application->panel.window != NULL);
             return;
         case ID_PAUSE:
             application->settings.static_mode = !application->settings.static_mode;
@@ -141,12 +122,8 @@ static void tray_command(Application *application, UINT id)
         case ID_STARTUP:
             if (!settings_set_startup(!settings_startup_enabled()))
             {
-                MessageBoxW(
-                    application->controller,
-                    L"Unable to change startup setting.",
-                    L"AsciiWisp",
-                    MB_ICONWARNING
-                );
+                MessageBoxW(application->controller, L"Unable to change startup setting.",
+                            L"AsciiWisp", MB_ICONWARNING);
             }
             break;
         case ID_RELOAD:
@@ -185,52 +162,28 @@ void tray_show_menu(Application *application)
     HMENU density = menus[3], scenes = menus[4], renderers = menus[5];
     AppendMenuW(menu, MF_STRING, ID_SETTINGS, L"Settings...");
     WCHAR path[MAX_PATH];
-    AppendMenuW(
-        renderers,
-        MF_STRING | (renderer_backend_path(RENDERER_BACKEND_OPENGL, path) ? 0 : MF_GRAYED),
-        ID_RENDERER_OPENGL,
-        L"OpenGL 3.3"
-    );
-    AppendMenuW(
-        renderers,
-        MF_STRING | (renderer_backend_path(RENDERER_BACKEND_D3D11, path) ? 0 : MF_GRAYED),
-        ID_RENDERER_D3D11,
-        L"Direct3D 11"
-    );
-    CheckMenuRadioItem(
-        renderers,
-        ID_RENDERER_OPENGL,
-        ID_RENDERER_D3D11,
-        renderer_backend_current() == RENDERER_BACKEND_D3D11 ? ID_RENDERER_D3D11
-                                                             : ID_RENDERER_OPENGL,
-        MF_BYCOMMAND
-    );
+    for (int i = 0; i < RENDERER_BACKEND_COUNT; i++)
+    {
+        RendererBackend backend = (RendererBackend)i;
+        UINT flags = MF_STRING | (renderer_backend_path(backend, path) ? 0 : MF_GRAYED);
+        AppendMenuW(renderers, flags, ID_RENDERER_OPENGL + i, renderer_backend_name(backend));
+    }
+    CheckMenuRadioItem(renderers, ID_RENDERER_OPENGL, ID_RENDERER_D3D11,
+                       ID_RENDERER_OPENGL + renderer_backend_current(), MF_BYCOMMAND);
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)renderers, L"Renderer");
-    AppendMenuW(
-        menu,
-        MF_STRING,
-        ID_PAUSE,
-        application->settings.static_mode ? L"Resume animation" : L"Static wallpaper"
-    );
+    AppendMenuW(menu, MF_STRING, ID_PAUSE,
+                application->settings.static_mode ? L"Resume animation" : L"Static wallpaper");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
     for (int i = 0; i < SCENE_COUNT; i++)
     {
-        AppendMenuW(
-            scenes,
-            MF_STRING | (application->settings.scene == i ? MF_CHECKED : 0),
-            ID_SCENE_BASE + i,
-            scene_name(i)
-        );
+        AppendMenuW(scenes, MF_STRING | (application->settings.scene == i ? MF_CHECKED : 0),
+                    ID_SCENE_BASE + i, scene_name(i));
     }
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)scenes, L"Scenes");
     for (int i = 0; i < (int)ARRAYSIZE(theme_names); i++)
     {
-        AppendMenuW(
-            themes,
-            MF_STRING | (application->settings.theme == i ? MF_CHECKED : 0),
-            ID_AUTUMN + i,
-            theme_names[i]
-        );
+        AppendMenuW(themes, MF_STRING | (application->settings.theme == i ? MF_CHECKED : 0),
+                    ID_AUTUMN + i, theme_names[i]);
     }
     if (application->settings.scene == SCENE_FOREST)
     {
@@ -245,12 +198,10 @@ void tray_show_menu(Application *application)
     {
         WCHAR label[24];
         swprintf(label, ARRAYSIZE(label), L"%d FPS", settings_frame_rates[i]);
-        AppendMenuW(
-            rates,
-            MF_STRING | (application->settings.fps == settings_frame_rates[i] ? MF_CHECKED : 0),
-            rate_ids[i],
-            label
-        );
+        AppendMenuW(rates,
+                    MF_STRING |
+                        (application->settings.fps == settings_frame_rates[i] ? MF_CHECKED : 0),
+                    rate_ids[i], label);
     }
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)rates, L"Maximum frame rate");
     for (int i = 0; i < SETTINGS_DENSITY_COUNT; i++)
@@ -259,31 +210,17 @@ void tray_show_menu(Application *application)
     }
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)density, L"Character density");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(
-        menu,
-        MF_STRING | (settings_startup_enabled() ? MF_CHECKED : 0),
-        ID_STARTUP,
-        L"Start with Windows"
-    );
+    AppendMenuW(menu, MF_STRING | (settings_startup_enabled() ? MF_CHECKED : 0), ID_STARTUP,
+                L"Start with Windows");
     AppendMenuW(menu, MF_STRING, ID_RELOAD, L"Reload settings.ini");
-    AppendMenuW(
-        menu,
-        MF_STRING,
-        ID_QUIT,
-        application->emergency_hotkey ? L"Exit wallpaper (Ctrl+Alt+Shift+G)" : L"Exit wallpaper"
-    );
+    AppendMenuW(menu, MF_STRING, ID_QUIT,
+                application->emergency_hotkey ? L"Exit wallpaper (Ctrl+Alt+Shift+G)"
+                                              : L"Exit wallpaper");
     POINT point;
     GetCursorPos(&point);
     SetForegroundWindow(application->controller);
-    UINT chosen = TrackPopupMenu(
-        menu,
-        TPM_RETURNCMD | TPM_RIGHTBUTTON,
-        point.x,
-        point.y,
-        0,
-        application->controller,
-        NULL
-    );
+    UINT chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, point.x, point.y, 0,
+                                 application->controller, NULL);
     DestroyMenu(menu);
     PostMessageW(application->controller, WM_NULL, 0, 0);
     if (chosen)

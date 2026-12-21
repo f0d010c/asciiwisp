@@ -32,16 +32,8 @@ static bool build_panel_scene(Application *application)
     }
     int cw = (int)fmax(5, (double)application->settings.cell_width * h / 1080.0);
     int ch = (int)fmax(7, (double)application->settings.cell_height * h / 1080.0);
-    if (!renderer_rebuild_scene(
-            &application->panel_renderer,
-            &application->panel_scene,
-            w,
-            h,
-            cw,
-            ch,
-            &application->settings,
-            application->scene.clock
-        ))
+    if (!renderer_rebuild_scene(&application->panel_renderer, &application->panel_scene, w, h, cw,
+                                ch, &application->settings, application->scene.clock))
     {
         return false;
     }
@@ -81,20 +73,10 @@ static bool open_panel_surface(Application *application)
         application->panel_window = NULL;
         return false;
     }
-    SetWindowPos(
-        hwnd,
-        HWND_TOP,
-        0,
-        0,
-        rect.right,
-        rect.bottom,
-        SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED
-    );
-    bool ok = renderer_create(
-                  &application->panel_renderer,
-                  application->panel_window,
-                  application->log
-              ) &&
+    SetWindowPos(hwnd, HWND_TOP, 0, 0, rect.right, rect.bottom,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+    bool ok = renderer_create(&application->panel_renderer, application->panel_window,
+                              application->log) &&
               build_panel_scene(application);
     if (!ok)
     {
@@ -187,15 +169,8 @@ void preview_tick(Application *application, double now)
     glfwGetFramebufferSize(application->panel_window, &width, &height);
     if (rect.right != width || rect.bottom != height)
     {
-        SetWindowPos(
-            glfwGetWin32Window(application->panel_window),
-            NULL,
-            0,
-            0,
-            rect.right,
-            rect.bottom,
-            SWP_NOACTIVATE | SWP_NOZORDER
-        );
+        SetWindowPos(glfwGetWin32Window(application->panel_window), NULL, 0, 0, rect.right,
+                     rect.bottom, SWP_NOACTIVATE | SWP_NOZORDER);
         application->panel_rebuild = true;
     }
     float delta = (float)fmin(.1, now - application->panel_last);
@@ -211,19 +186,12 @@ void preview_tick(Application *application, double now)
     }
     if (!application->settings.static_mode)
     {
-        update_cursor(
-            &application->panel_scene,
-            application->panel_window,
-            delta,
-            application->settings.mouse
-        );
+        update_cursor(&application->panel_scene, application->panel_window, delta,
+                      application->settings.mouse);
         scene_update(&application->panel_scene, delta, application->settings.wind);
     }
-    if (!renderer_draw(
-            &application->panel_renderer,
-            &application->panel_scene,
-            &application->settings
-        ) ||
+    if (!renderer_draw(&application->panel_renderer, &application->panel_scene,
+                       &application->settings) ||
         !renderer_present(&application->panel_renderer))
     {
         destroy_panel_surface(application);

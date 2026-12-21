@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(AsciiWisp VERSION 1.0.3 LANGUAGES C)
+project(AsciiWisp VERSION 1.0.4 LANGUAGES C)
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 # Keep the release portable on Windows without a separate Visual C++ runtime.
@@ -17,7 +17,7 @@ FetchContent_MakeAvailable(glfw)
 add_library(glad STATIC external/glad/src/gl.c)
 target_include_directories(glad PUBLIC external/glad/include)
 # Embed shader files at build time so both portable executables remain self-contained.
-set(SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders")
+set(SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${SHADER_DIR}/frame.glsl"
     "${SHADER_DIR}/vertex_effects.glsl"
@@ -44,11 +44,23 @@ embed_shader(OPENGL_FRAGMENT opengl.frag)
 embed_shader(D3D_SHADER direct3d.hlsl)
 configure_file("${SHADER_DIR}/embedded_shaders.h.in" generated/embedded_shaders.h @ONLY)
 
-set(ASCIIWISP_SOURCES src/main.c src/tray.c src/preview.c src/render_common.c src/renderer_backend.c src/scene.c src/environments.c src/desktop.c src/settings.c src/panel.c assets/app.rc)
-add_executable(AsciiWisp WIN32 ${ASCIIWISP_SOURCES} src/renderer.c)
-add_executable(AsciiWispD3D11 WIN32 ${ASCIIWISP_SOURCES} src/renderer_d3d11.c)
+set(ASCIIWISP_SOURCES
+    src/app/main.c
+    src/app/preview.c
+    src/ui/tray.c
+    src/ui/panel.c
+    src/render/render_common.c
+    src/render/renderer_backend.c
+    src/scene/scene.c
+    src/scene/environments.c
+    src/platform/desktop.c
+    src/config/settings.c
+    assets/app.rc
+)
+add_executable(AsciiWisp WIN32 ${ASCIIWISP_SOURCES} src/render/renderer.c)
+add_executable(AsciiWispD3D11 WIN32 ${ASCIIWISP_SOURCES} src/render/renderer_d3d11.c)
 foreach(target AsciiWisp AsciiWispD3D11)
-    target_include_directories(${target} PRIVATE assets "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    target_include_directories(${target} PRIVATE src assets "${CMAKE_CURRENT_BINARY_DIR}/generated")
     target_link_libraries(${target} PRIVATE glfw gdi32 user32 shell32 dwmapi wtsapi32 advapi32 psapi comctl32 uxtheme comdlg32)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
     if(MSVC)

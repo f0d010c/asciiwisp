@@ -86,16 +86,8 @@ typedef struct
     float mouse_strength;
 } Scene;
 
-bool scene_create(
-    Scene *scene,
-    int width,
-    int height,
-    int cell_width,
-    int cell_height,
-    uint32_t seed,
-    int theme,
-    int scene_id
-);
+bool scene_create(Scene *scene, int width, int height, int cell_width, int cell_height,
+                  uint32_t seed, int theme, int scene_id);
 void scene_update(Scene *scene, float delta, float wind);
 void scene_set_mouse(Scene *scene, float x, float y, float strength);
 void scene_destroy(Scene *scene);

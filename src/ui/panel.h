@@ -1,7 +1,7 @@
 #ifndef PANEL_H
 #define PANEL_H
-#include "settings.h"
-#include "renderer_backend.h"
+#include "config/settings.h"
+#include "render/renderer_backend.h"
 #include <windows.h>
 #include <stdbool.h>
 

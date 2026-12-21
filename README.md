@@ -237,21 +237,33 @@ flowchart TD
     DX --> W
 ~~~
 
+The source is grouped by responsibility. Headers sit alongside the implementation of each module.
+
+```text
+src/
+  app/       Application lifecycle and settings preview
+  config/    Settings, presets and seed history
+  platform/  Windows desktop integration
+  render/    GPU backends, shared rendering code and shaders
+  scene/     Procedural environments and animation
+  ui/        Settings window and tray menu
+```
+
 | Module | Responsibility |
 | --- | --- |
-| [main.c](src/main.c) | Application lifecycle, frame scheduling and profiling |
-| [tray.c](src/tray.c) | Tray icon, menu and commands |
-| [preview.c](src/preview.c) | Live settings preview and its renderer lifecycle |
-| [scene.c](src/scene.c) | Forest and sakura generation, leaf and petal simulation, shared scene utilities |
-| [environments.c](src/environments.c) | The six additional procedural environments |
-| [render_common.c](src/render_common.c) | Shared glyph atlas, frame uniforms and scene rebuilding |
-| [shaders](src/shaders/) | Shared glyph animation and shading, with OpenGL and Direct3D entry points |
-| [renderer.c](src/renderer.c) | OpenGL instanced rendering, uniform buffers and GPU resource lifetime |
-| [renderer_d3d11.c](src/renderer_d3d11.c) | Direct3D 11 instanced rendering, constant buffers and GPU resource lifetime |
-| [renderer_backend.c](src/renderer_backend.c) | Renderer selection, persistence and executable paths |
-| [desktop.c](src/desktop.c) | Explorer attachment, visibility detection and idle checks |
-| [settings.c](src/settings.c) | Configuration, seed history and portable presets |
-| [panel.c](src/panel.c) | Native dark settings interface |
+| [main.c](src/app/main.c) | Application lifecycle, frame scheduling and profiling |
+| [tray.c](src/ui/tray.c) | Tray icon, menu and commands |
+| [preview.c](src/app/preview.c) | Live settings preview and its renderer lifecycle |
+| [scene.c](src/scene/scene.c) | Forest and sakura generation, leaf and petal simulation, shared scene utilities |
+| [environments.c](src/scene/environments.c) | The six additional procedural environments |
+| [render_common.c](src/render/render_common.c) | Shared glyph atlas, frame uniforms and scene rebuilding |
+| [shaders](src/render/shaders/) | Shared glyph animation and shading, with OpenGL and Direct3D entry points |
+| [renderer.c](src/render/renderer.c) | OpenGL instanced rendering, uniform buffers and GPU resource lifetime |
+| [renderer_d3d11.c](src/render/renderer_d3d11.c) | Direct3D 11 instanced rendering, constant buffers and GPU resource lifetime |
+| [renderer_backend.c](src/render/renderer_backend.c) | Renderer selection, persistence and executable paths |
+| [desktop.c](src/platform/desktop.c) | Explorer attachment, visibility detection and idle checks |
+| [settings.c](src/config/settings.c) | Configuration, seed history and portable presets |
+| [panel.c](src/ui/panel.c) | Native dark settings interface |
 
 ### Technology
 

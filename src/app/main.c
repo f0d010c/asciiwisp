@@ -18,10 +18,9 @@
 #define EXIT_WALLPAPER_HOTKEY 1
 
 static Application *app;
-static const GUID console_display_state = { 0x6fe69556,
-                                            0x704a,
-                                            0x47a0,
-                                            { 0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47 } };
+static const GUID console_display_state = {
+    0x6fe69556, 0x704a, 0x47a0, { 0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47 }
+};
 
 void application_log(const char *message)
 {
@@ -41,11 +40,8 @@ static void error_callback(int code, const char *description)
     }
 }
 
-bool application_request_renderer(
-    Application *application,
-    RendererBackend backend,
-    bool open_settings
-)
+bool application_request_renderer(Application *application, RendererBackend backend,
+                                  bool open_settings)
 {
     if (backend == renderer_backend_current())
     {
@@ -54,22 +50,15 @@ bool application_request_renderer(
     WCHAR path[MAX_PATH];
     if (!renderer_backend_path(backend, path))
     {
-        MessageBoxW(
-            application->panel.window ? application->panel.window : application->controller,
-            L"The selected renderer executable is missing.",
-            L"AsciiWisp",
-            MB_ICONWARNING
-        );
+        MessageBoxW(application->panel.window ? application->panel.window : application->controller,
+                    L"The selected renderer executable is missing.", L"AsciiWisp", MB_ICONWARNING);
         return false;
     }
     if (!settings_save(&application->settings))
     {
-        MessageBoxW(
-            application->panel.window ? application->panel.window : application->controller,
-            L"Unable to save settings before switching renderers.",
-            L"AsciiWisp",
-            MB_ICONWARNING
-        );
+        MessageBoxW(application->panel.window ? application->panel.window : application->controller,
+                    L"Unable to save settings before switching renderers.", L"AsciiWisp",
+                    MB_ICONWARNING);
         return false;
     }
     application->settings_dirty = false;
@@ -160,20 +149,10 @@ static bool create_controller(Application *application, HINSTANCE instance)
     {
         return false;
     }
-    application->controller = CreateWindowExW(
-        WS_EX_TOOLWINDOW,
-        L"DesktopWallpaperController",
-        application->preview ? L"ASCII Preview Controller" : L"ASCII Wallpaper Controller",
-        WS_POPUP,
-        0,
-        0,
-        0,
-        0,
-        NULL,
-        NULL,
-        instance,
-        NULL
-    );
+    application->controller = CreateWindowExW(WS_EX_TOOLWINDOW, L"DesktopWallpaperController",
+                                              application->preview ? L"ASCII Preview Controller"
+                                                                   : L"ASCII Wallpaper Controller",
+                                              WS_POPUP, 0, 0, 0, 0, NULL, NULL, instance, NULL);
     if (!application->controller)
     {
         return false;
@@ -181,23 +160,16 @@ static bool create_controller(Application *application, HINSTANCE instance)
     application->taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
     WTSRegisterSessionNotification(application->controller, NOTIFY_FOR_THIS_SESSION);
     application->power_notification = RegisterPowerSettingNotification(
-        application->controller,
-        &console_display_state,
-        DEVICE_NOTIFY_WINDOW_HANDLE
-    );
+        application->controller, &console_display_state, DEVICE_NOTIFY_WINDOW_HANDLE);
     if (!application->preview)
     {
         tray_add(application);
-        application->emergency_hotkey = RegisterHotKey(
-                                            application->controller,
-                                            EXIT_WALLPAPER_HOTKEY,
-                                            MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT,
-                                            'G'
-                                        ) != 0;
-        application_log(
-            application->emergency_hotkey ? "Emergency exit: Ctrl+Alt+Shift+G."
-                                          : "Emergency hotkey could not be registered."
-        );
+        application->emergency_hotkey =
+            RegisterHotKey(application->controller, EXIT_WALLPAPER_HOTKEY,
+                           MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, 'G') != 0;
+        application_log(application->emergency_hotkey
+                            ? "Emergency exit: Ctrl+Alt+Shift+G."
+                            : "Emergency hotkey could not be registered.");
     }
     return true;
 }
@@ -231,16 +203,8 @@ static bool rebuild_scene(Application *application)
         cw = (int)fmax(6.0, (double)cw * h / 1440.0);
         ch = (int)fmax(9.0, (double)ch * h / 1440.0);
     }
-    if (!renderer_rebuild_scene(
-            &application->renderer,
-            &application->scene,
-            w,
-            h,
-            cw,
-            ch,
-            &application->settings,
-            application->scene.clock
-        ))
+    if (!renderer_rebuild_scene(&application->renderer, &application->scene, w, h, cw, ch,
+                                &application->settings, application->scene.clock))
     {
         return false;
     }
@@ -251,17 +215,9 @@ static bool rebuild_scene(Application *application)
     application->redraw_requested = true;
     if (application->log)
     {
-        fprintf(
-            application->log,
-            "Scene %d: %dx%d, %zu glyphs, %zu particles, cell %dx%d\n",
-            application->settings.scene,
-            w,
-            h,
-            application->scene.count,
-            application->scene.particle_count,
-            cw,
-            ch
-        );
+        fprintf(application->log, "Scene %d: %dx%d, %zu glyphs, %zu particles, cell %dx%d\n",
+                application->settings.scene, w, h, application->scene.count,
+                application->scene.particle_count, cw, ch);
         fflush(application->log);
     }
     return true;
@@ -296,12 +252,9 @@ void update_cursor(Scene *scene, GLFWwindow *window, float delta, float strength
         scene->mouse_x = x;
         scene->mouse_y = y;
     }
-    scene_set_mouse(
-        scene,
-        scene->mouse_x + (x - scene->mouse_x) * blend,
-        scene->mouse_y + (y - scene->mouse_y) * blend,
-        scene->mouse_strength + (target - scene->mouse_strength) * blend
-    );
+    scene_set_mouse(scene, scene->mouse_x + (x - scene->mouse_x) * blend,
+                    scene->mouse_y + (y - scene->mouse_y) * blend,
+                    scene->mouse_strength + (target - scene->mouse_strength) * blend);
 }
 
 static HANDLE create_timer(void)
@@ -352,12 +305,8 @@ static uint64_t cpu_time(void)
     return filetime_value(kernel) + filetime_value(user);
 }
 
-static void report_stats(
-    Application *application,
-    double seconds,
-    uint64_t start_cpu,
-    size_t frames
-)
+static void report_stats(Application *application, double seconds, uint64_t start_cpu,
+                         size_t frames)
 {
     if (!application->log || seconds <= 0)
     {
@@ -373,13 +322,8 @@ static void report_stats(
     fprintf(
         application->log,
         "Profile: %.2f sec | %zu frames | %.2f FPS | CPU %.2f%% (whole system capacity) | working set %.2f MiB | private bytes %.2f MiB\n",
-        seconds,
-        frames,
-        (double)frames / seconds,
-        cpu,
-        (double)mem.WorkingSetSize / 1048576.0,
-        (double)mem.PrivateUsage / 1048576.0
-    );
+        seconds, frames, (double)frames / seconds, cpu, (double)mem.WorkingSetSize / 1048576.0,
+        (double)mem.PrivateUsage / 1048576.0);
     fflush(application->log);
 }
 
@@ -463,10 +407,8 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
             bool safe = desktop_maintain(&application->desktop, native);
             if (safe != attachment_safe)
             {
-                application_log(
-                    safe ? "Desktop attachment safe; wallpaper restored."
-                         : "Unsafe desktop attachment; wallpaper hidden."
-                );
+                application_log(safe ? "Desktop attachment safe; wallpaper restored."
+                                     : "Unsafe desktop attachment; wallpaper hidden.");
                 attachment_safe = safe;
             }
             visibility = safe ? desktop_visibility(&application->desktop, native) : DESKTOP_HIDDEN;
@@ -486,12 +428,8 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
             application->panel_redraw = true;
             if (application->log)
             {
-                fprintf(
-                    application->log,
-                    "Static wallpaper %s at animation time %.3f seconds\n",
-                    last_static ? "enabled" : "disabled",
-                    application->scene.clock
-                );
+                fprintf(application->log, "Static wallpaper %s at animation time %.3f seconds\n",
+                        last_static ? "enabled" : "disabled", application->scene.clock);
                 fflush(application->log);
             }
         }
@@ -522,23 +460,14 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
             if (application->preview && !target)
             {
                 WCHAR title[128];
-                swprintf(
-                    title,
-                    128,
-                    L"AsciiWisp | %ls | %ls",
-                    scene_name(application->settings.scene),
-                    status
-                );
+                swprintf(title, 128, L"AsciiWisp | %ls | %ls",
+                         scene_name(application->settings.scene), status);
                 SetWindowTextW(native, title);
             }
             if (application->log)
             {
-                fprintf(
-                    application->log,
-                    "Adaptive target: %d FPS%s\n",
-                    target,
-                    static_visible ? " (static)" : ""
-                );
+                fprintf(application->log, "Adaptive target: %d FPS%s\n", target,
+                        static_visible ? " (static)" : "");
                 fflush(application->log);
             }
             previous_target = target;
@@ -558,22 +487,17 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
             {
                 application_log("Scene regeneration failed");
                 failed = true;
-                application->running = false;
                 break;
             }
         }
         if (static_visible && application->redraw_requested)
         {
-            if (!renderer_draw(
-                    &application->renderer,
-                    &application->scene,
-                    &application->settings
-                ) ||
+            if (!renderer_draw(&application->renderer, &application->scene,
+                               &application->settings) ||
                 !renderer_present(&application->renderer))
             {
                 application_log("Frame presentation failed.");
                 failed = true;
-                application->running = false;
                 break;
             }
             all_frames++;
@@ -582,8 +506,7 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
         if (suspend)
         {
             glfwWaitEventsTimeout(
-                application->panel_window && !application->settings.static_mode ? 1.0 / 30 : .25
-            );
+                application->panel_window && !application->settings.static_mode ? 1.0 / 30 : .25);
             continue;
         }
         if (now < next_frame)
@@ -604,7 +527,6 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
         {
             application_log("Frame rendering failed.");
             failed = true;
-            application->running = false;
             break;
         }
         if (application->capture && !application->capture_written && now - begin > 1.3)
@@ -615,7 +537,6 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
         {
             application_log("Frame presentation failed.");
             failed = true;
-            application->running = false;
             break;
         }
         all_frames++;
@@ -636,13 +557,8 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
             if (application->preview)
             {
                 WCHAR title[120];
-                swprintf(
-                    title,
-                    120,
-                    L"AsciiWisp | %ls | %.0f FPS",
-                    scene_name(application->settings.scene),
-                    application->fps
-                );
+                swprintf(title, 120, L"AsciiWisp | %ls | %.0f FPS",
+                         scene_name(application->settings.scene), application->fps);
                 SetWindowTextW(native, title);
             }
             else
@@ -652,6 +568,10 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
                 tray_tip(application, status);
             }
         }
+    }
+    if (failed)
+    {
+        application->running = false;
     }
     if (application->desktop.attached)
     {
@@ -704,13 +624,8 @@ static int run(Application *application, HINSTANCE instance)
     }
     if (application->log)
     {
-        fprintf(
-            application->log,
-            "Primary display %dx%d @ %d Hz\n",
-            mode->width,
-            mode->height,
-            refresh
-        );
+        fprintf(application->log, "Primary display %dx%d @ %d Hz\n", mode->width, mode->height,
+                refresh);
         fflush(application->log);
     }
     HWND native = glfwGetWin32Window(application->window);
@@ -736,10 +651,9 @@ static int run(Application *application, HINSTANCE instance)
         }
         else
         {
-            application_log(
-                application->desktop.raised ? "Attached to the raised Explorer wallpaper layer."
-                                            : "Attached to the Explorer wallpaper layer."
-            );
+            application_log(application->desktop.raised
+                                ? "Attached to the raised Explorer wallpaper layer."
+                                : "Attached to the Explorer wallpaper layer.");
         }
     }
     if (!renderer_create(&application->renderer, application->window, application->log) ||
@@ -822,15 +736,17 @@ static RendererBackend renderer_argument(const char *command, const char *prefix
     return RENDERER_BACKEND_NONE;
 }
 
-static bool launch_renderer(
-    RendererBackend backend,
-    RendererBackend fallback,
-    bool preview,
-    bool capture,
-    bool open_settings,
-    int profile,
-    int scene
-)
+typedef struct
+{
+    bool preview;
+    bool capture;
+    bool open_settings;
+    int profile_seconds;
+    int scene;
+} LaunchOptions;
+
+static bool launch_renderer(RendererBackend backend, RendererBackend fallback,
+                            LaunchOptions options)
 {
     WCHAR path[MAX_PATH], directory[MAX_PATH], command[MAX_PATH + 256], option[64];
     if (!renderer_backend_path(backend, path))
@@ -838,24 +754,17 @@ static bool launch_renderer(
         return false;
     }
     settings_exe_dir(directory);
-    swprintf_s(
-        command,
-        MAX_PATH + 256,
-        L"\"%ls\" --renderer=%ls %ls%ls%ls",
-        path,
-        renderer_backend_argument(backend),
-        preview ? L"--preview" : L"--wallpaper",
-        capture ? L" --capture" : L"",
-        open_settings ? L" --settings" : L""
-    );
-    if (profile > 0)
+    swprintf_s(command, MAX_PATH + 256, L"\"%ls\" --renderer=%ls %ls%ls%ls", path,
+               renderer_backend_argument(backend), options.preview ? L"--preview" : L"--wallpaper",
+               options.capture ? L" --capture" : L"", options.open_settings ? L" --settings" : L"");
+    if (options.profile_seconds > 0)
     {
-        swprintf_s(option, 64, L" --profile=%d", profile);
+        swprintf_s(option, 64, L" --profile=%d", options.profile_seconds);
         wcscat_s(command, MAX_PATH + 256, option);
     }
-    if (scene >= 0)
+    if (options.scene >= 0)
     {
-        swprintf_s(option, 64, L" --scene=%d", scene);
+        swprintf_s(option, 64, L" --scene=%d", options.scene);
         wcscat_s(command, MAX_PATH + 256, option);
     }
     if (fallback != RENDERER_BACKEND_NONE)
@@ -910,7 +819,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command, int sh
     {
         scene = -1;
     }
-    bool original_preview = application.preview;
+    LaunchOptions options = { application.preview, application.capture, application.panel_requested,
+                              application.profile_seconds, scene };
     RendererBackend current = renderer_backend_current();
     RendererBackend requested = renderer_argument(command, "--renderer=");
     application.fallback_renderer = renderer_argument(command, "--fallback-renderer=");
@@ -923,15 +833,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command, int sh
                                   : (application.preview ? current : renderer_backend_preference());
     if (desired != current)
     {
-        if (launch_renderer(
-                desired,
-                current,
-                application.preview,
-                application.capture,
-                application.panel_requested,
-                application.profile_seconds,
-                scene
-            ))
+        if (launch_renderer(desired, current, options))
         {
             return 0;
         }
@@ -940,9 +842,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command, int sh
             MessageBoxW(
                 NULL,
                 L"Unable to launch the selected renderer. Starting the available renderer instead.",
-                L"AsciiWisp",
-                MB_ICONWARNING
-            );
+                L"AsciiWisp", MB_ICONWARNING);
         }
     }
     HANDLE singleton = NULL;
@@ -963,12 +863,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command, int sh
             }
             else
             {
-                MessageBoxW(
-                    NULL,
-                    L"The wallpaper is already running. Use the tray icon to control it.",
-                    L"AsciiWisp",
-                    MB_OK
-                );
+                MessageBoxW(NULL,
+                            L"The wallpaper is already running. Use the tray icon to control it.",
+                            L"AsciiWisp", MB_OK);
             }
             return 0;
         }
@@ -995,52 +892,29 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command, int sh
     {
         CloseHandle(singleton);
     }
+    options.scene = -1;
     if (application.switch_to != RENDERER_BACKEND_NONE)
     {
-        if (launch_renderer(
-                application.switch_to,
-                current,
-                original_preview,
-                application.capture,
-                application.switch_open_settings,
-                application.profile_seconds,
-                -1
-            ))
+        options.open_settings = application.switch_open_settings;
+        if (launch_renderer(application.switch_to, current, options))
         {
             return 0;
         }
-        bool restored = launch_renderer(
-            current,
-            RENDERER_BACKEND_NONE,
-            original_preview,
-            application.capture,
-            application.switch_open_settings,
-            application.profile_seconds,
-            -1
-        );
+        bool restored = launch_renderer(current, RENDERER_BACKEND_NONE, options);
         if (!profile)
         {
-            MessageBoxW(
-                NULL,
-                restored ? L"Unable to switch renderers. The previous renderer was restarted."
-                         : L"Unable to switch renderers or restart the previous renderer.",
-                L"AsciiWisp",
-                MB_ICONWARNING
-            );
+            MessageBoxW(NULL,
+                        restored
+                            ? L"Unable to switch renderers. The previous renderer was restarted."
+                            : L"Unable to switch renderers or restart the previous renderer.",
+                        L"AsciiWisp", MB_ICONWARNING);
         }
         return restored ? 0 : 1;
     }
     if (result != 0 && application.fallback_renderer != RENDERER_BACKEND_NONE)
     {
-        bool restored = launch_renderer(
-            application.fallback_renderer,
-            RENDERER_BACKEND_NONE,
-            original_preview,
-            application.capture,
-            strstr(command, "--settings") != NULL,
-            application.profile_seconds,
-            -1
-        );
+        bool restored =
+            launch_renderer(application.fallback_renderer, RENDERER_BACKEND_NONE, options);
         if (restored)
         {
             if (!profile)
@@ -1048,9 +922,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command, int sh
                 MessageBoxW(
                     NULL,
                     L"The selected renderer failed to initialize. The previous renderer was restarted.",
-                    L"AsciiWisp",
-                    MB_ICONWARNING
-                );
+                    L"AsciiWisp", MB_ICONWARNING);
             }
             return 0;
         }
@@ -1060,9 +932,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command, int sh
         MessageBoxW(
             NULL,
             L"Unable to initialize the wallpaper. See engine.log or preview.log beside the executable.",
-            L"AsciiWisp",
-            MB_ICONERROR
-        );
+            L"AsciiWisp", MB_ICONERROR);
     }
     return result;
 }

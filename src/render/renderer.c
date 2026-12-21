@@ -123,13 +123,8 @@ bool renderer_create(Renderer *renderer, GLFWwindow *window, FILE *log)
     }
     if (log)
     {
-        fprintf(
-            log,
-            "OpenGL %d.%d | %s\n",
-            GLAD_VERSION_MAJOR(version),
-            GLAD_VERSION_MINOR(version),
-            (const char *)glGetString(GL_RENDERER)
-        );
+        fprintf(log, "OpenGL %d.%d | %s\n", GLAD_VERSION_MAJOR(version),
+                GLAD_VERSION_MINOR(version), (const char *)glGetString(GL_RENDERER));
     }
     glfwSwapInterval(0);
     renderer->program = make_program(log);
@@ -146,22 +141,10 @@ bool renderer_create(Renderer *renderer, GLFWwindow *window, FILE *log)
         glBindVertexArray(renderer->vao[i]);
         glBindBuffer(GL_ARRAY_BUFFER, renderer->vbo[i]);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Glyph), (void *)offsetof(Glyph, x));
-        glVertexAttribPointer(
-            1,
-            4,
-            GL_FLOAT,
-            GL_FALSE,
-            sizeof(Glyph),
-            (void *)offsetof(Glyph, red)
-        );
-        glVertexAttribPointer(
-            2,
-            2,
-            GL_FLOAT,
-            GL_FALSE,
-            sizeof(Glyph),
-            (void *)offsetof(Glyph, kind)
-        );
+        glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Glyph),
+                              (void *)offsetof(Glyph, red));
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Glyph),
+                              (void *)offsetof(Glyph, kind));
         for (GLuint a = 0; a < 3; a++)
         {
             glEnableVertexAttribArray(a);
@@ -174,12 +157,8 @@ bool renderer_create(Renderer *renderer, GLFWwindow *window, FILE *log)
     GLint uniform_size = 0;
     if (block != GL_INVALID_INDEX)
     {
-        glGetActiveUniformBlockiv(
-            renderer->program,
-            block,
-            GL_UNIFORM_BLOCK_DATA_SIZE,
-            &uniform_size
-        );
+        glGetActiveUniformBlockiv(renderer->program, block, GL_UNIFORM_BLOCK_DATA_SIZE,
+                                  &uniform_size);
     }
     if (uniform_size != (GLint)sizeof(RenderUniforms))
     {
@@ -211,19 +190,11 @@ bool renderer_upload(Renderer *renderer, const Scene *scene)
     renderer->static_count = scene->count;
     renderer->particle_count = scene->particle_count;
     glBindBuffer(GL_ARRAY_BUFFER, renderer->vbo[0]);
-    glBufferData(
-        GL_ARRAY_BUFFER,
-        (GLsizeiptr)(scene->count * sizeof(Glyph)),
-        scene->glyphs,
-        GL_STATIC_DRAW
-    );
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(scene->count * sizeof(Glyph)), scene->glyphs,
+                 GL_STATIC_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, renderer->vbo[1]);
-    glBufferData(
-        GL_ARRAY_BUFFER,
-        (GLsizeiptr)(scene->particle_count * sizeof(Glyph)),
-        NULL,
-        GL_STREAM_DRAW
-    );
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(scene->particle_count * sizeof(Glyph)), NULL,
+                 GL_STREAM_DRAW);
     return glGetError() == GL_NO_ERROR;
 }
 
@@ -249,12 +220,8 @@ bool renderer_draw(Renderer *renderer, const Scene *scene, const Settings *optio
     {
         glBindVertexArray(renderer->vao[1]);
         glBindBuffer(GL_ARRAY_BUFFER, renderer->vbo[1]);
-        glBufferSubData(
-            GL_ARRAY_BUFFER,
-            0,
-            (GLsizeiptr)(renderer->particle_count * sizeof(Glyph)),
-            scene->particle_glyphs
-        );
+        glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(renderer->particle_count * sizeof(Glyph)),
+                        scene->particle_glyphs);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)renderer->particle_count);
     }
     return true;

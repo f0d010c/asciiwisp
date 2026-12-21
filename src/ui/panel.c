@@ -26,39 +26,17 @@
 #define PRESET_LOAD 2030
 #define CONTROL_RENDERER 2031
 
-static const WCHAR *labels[] = { L"Wind strength",
-                                 L"Glyph glow",
-                                 L"Brightness",
+static const WCHAR *labels[] = { L"Wind strength", L"Glyph glow", L"Brightness",
                                  L"Cursor influence" };
 static const int partial_values[] = { 15, 30, 60, 90 };
 static const int season_values[] = { 5, 20, 60 };
 
-static HWND make_control(
-    Panel *panel,
-    const WCHAR *cls,
-    const WCHAR *name,
-    DWORD style,
-    int x,
-    int y,
-    int w,
-    int h,
-    int id
-)
+static HWND make_control(Panel *panel, const WCHAR *cls, const WCHAR *name, DWORD style, int x,
+                         int y, int w, int h, int id)
 {
     HWND control = CreateWindowExW(
-        0,
-        cls,
-        name,
-        WS_CHILD | WS_VISIBLE | style,
-        x,
-        y,
-        w,
-        h,
-        panel->window,
-        (HMENU)(INT_PTR)id,
-        (HINSTANCE)GetWindowLongPtrW(panel->window, GWLP_HINSTANCE),
-        NULL
-    );
+        0, cls, name, WS_CHILD | WS_VISIBLE | style, x, y, w, h, panel->window, (HMENU)(INT_PTR)id,
+        (HINSTANCE)GetWindowLongPtrW(panel->window, GWLP_HINSTANCE), NULL);
     if (control && panel->font)
     {
         SendMessageW(control, WM_SETFONT, (WPARAM)panel->font, TRUE);
@@ -105,8 +83,8 @@ static void paint_combo(HWND window, Panel *panel, HDC dc)
     DeleteObject(pen);
 }
 
-static LRESULT CALLBACK
-combo_proc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data)
+static LRESULT CALLBACK combo_proc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id,
+                                   DWORD_PTR data)
 {
     Panel *panel = (Panel *)data;
     if (message == WM_PAINT)
@@ -130,8 +108,8 @@ combo_proc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_P
     return result;
 }
 
-static LRESULT CALLBACK
-checkbox_proc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data)
+static LRESULT CALLBACK checkbox_proc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id,
+                                      DWORD_PTR data)
 {
     Panel *panel = (Panel *)data;
     if (message == WM_PAINT)
@@ -185,36 +163,20 @@ checkbox_proc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWOR
 
 static HWND combo(Panel *panel, int x, int y, int w, int id, const WCHAR **items, int count)
 {
-    HWND result = make_control(
-        panel,
-        L"COMBOBOX",
-        L"",
-        CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP | WS_VSCROLL,
-        x,
-        y,
-        w,
-        200,
-        id
-    );
+    HWND result = make_control(panel, L"COMBOBOX", L"",
+                               CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP |
+                                   WS_VSCROLL,
+                               x, y, w, 200, id);
     for (int i = 0; i < count; i++)
     {
         SendMessageW(result, CB_ADDSTRING, 0, (LPARAM)items[i]);
     }
     SetWindowLongPtrW(result, GWL_STYLE, GetWindowLongPtrW(result, GWL_STYLE) & ~WS_BORDER);
-    SetWindowLongPtrW(
-        result,
-        GWL_EXSTYLE,
-        GetWindowLongPtrW(result, GWL_EXSTYLE) & ~(WS_EX_CLIENTEDGE | WS_EX_STATICEDGE)
-    );
-    SetWindowPos(
-        result,
-        NULL,
-        0,
-        0,
-        0,
-        0,
-        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
-    );
+    SetWindowLongPtrW(result, GWL_EXSTYLE,
+                      GetWindowLongPtrW(result, GWL_EXSTYLE) &
+                          ~(WS_EX_CLIENTEDGE | WS_EX_STATICEDGE));
+    SetWindowPos(result, NULL, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     SetWindowSubclass(result, combo_proc, 1, (DWORD_PTR)panel);
     return result;
 }
@@ -237,16 +199,8 @@ static void set_checked(HWND window, bool checked)
     SendMessageW(window, BM_SETCHECK, checked ? BST_CHECKED : BST_UNCHECKED, 0);
 }
 
-static HWND number_combo(
-    Panel *panel,
-    int x,
-    int y,
-    int width,
-    int id,
-    const int *values,
-    int count,
-    const WCHAR *unit
-)
+static HWND number_combo(Panel *panel, int x, int y, int width, int id, const int *values,
+                         int count, const WCHAR *unit)
 {
     HWND window = combo(panel, x, y, width, id, NULL, 0);
     for (int i = 0; i < count; i++)
@@ -258,9 +212,8 @@ static HWND number_combo(
     return window;
 }
 
-static void read_number_choice(HWND window, const int *values, int count, int *setting)
+static void apply_number_choice(int choice, const int *values, int count, int *setting)
 {
-    int choice = (int)SendMessageW(window, CB_GETCURSEL, 0, 0);
     if (choice >= 0 && choice < count)
     {
         *setting = values[choice];
@@ -310,6 +263,18 @@ static void select_number(HWND combo, const int *values, int count, int selected
     SendMessageW(combo, CB_SETCURSEL, index, 0);
 }
 
+static int add_seed(HWND combo, uint32_t seed)
+{
+    WCHAR text[32];
+    swprintf(text, ARRAYSIZE(text), L"%u", seed);
+    int index = (int)SendMessageW(combo, CB_ADDSTRING, 0, (LPARAM)text);
+    if (index >= 0)
+    {
+        SendMessageW(combo, CB_SETITEMDATA, index, (LPARAM)seed);
+    }
+    return index;
+}
+
 static void sync_history(Panel *panel)
 {
     Settings *s = panel->settings;
@@ -325,28 +290,16 @@ static void sync_history(Panel *panel)
     for (size_t i = count; i > 0; i--)
     {
         uint32_t seed = values[i - 1];
-        WCHAR text[32];
-        swprintf(text, 32, L"%u", seed);
-        int index = (int)SendMessageW(panel->seed_combo, CB_ADDSTRING, 0, (LPARAM)text);
-        if (index >= 0)
+        int index = add_seed(panel->seed_combo, seed);
+        if (index >= 0 && seed == s->seed)
         {
-            SendMessageW(panel->seed_combo, CB_SETITEMDATA, index, (LPARAM)seed);
-            if (seed == s->seed)
-            {
-                selected = index;
-            }
+            selected = index;
         }
     }
     free(values);
     if (selected < 0)
     {
-        WCHAR text[32];
-        swprintf(text, 32, L"%u", s->seed);
-        selected = (int)SendMessageW(panel->seed_combo, CB_ADDSTRING, 0, (LPARAM)text);
-        if (selected >= 0)
-        {
-            SendMessageW(panel->seed_combo, CB_SETITEMDATA, selected, (LPARAM)s->seed);
-        }
+        selected = add_seed(panel->seed_combo, s->seed);
     }
     SendMessageW(panel->seed_combo, CB_SETCURSEL, selected, 0);
     panel->history_scene = s->scene;
@@ -485,13 +438,10 @@ void panel_sync(Panel *panel)
     RendererBackend current = renderer_backend_current();
     WCHAR other[MAX_PATH];
     SendMessageW(panel->renderer_combo, CB_SETCURSEL, current, 0);
-    EnableWindow(
-        panel->renderer_combo,
-        renderer_backend_path(
-            current == RENDERER_BACKEND_OPENGL ? RENDERER_BACKEND_D3D11 : RENDERER_BACKEND_OPENGL,
-            other
-        )
-    );
+    EnableWindow(panel->renderer_combo,
+                 renderer_backend_path(current == RENDERER_BACKEND_OPENGL ? RENDERER_BACKEND_D3D11
+                                                                          : RENDERER_BACKEND_OPENGL,
+                                       other));
     for (int i = 0; i < (int)ARRAYSIZE(panel->slider); i++)
     {
         set_percent(panel, i, *slider_setting(s, i));
@@ -509,14 +459,13 @@ void panel_sync(Panel *panel)
     layout(panel, client.right, client.bottom);
 }
 
-static void change_combo(Panel *panel, int id)
+static void change_combo(Panel *panel, int id, HWND control)
 {
     Settings *s = panel->settings;
-    int choice = 0;
+    int choice = (int)SendMessageW(control, CB_GETCURSEL, 0, 0);
     switch (id)
     {
         case CONTROL_RENDERER:
-            choice = (int)SendMessageW(panel->renderer_combo, CB_GETCURSEL, 0, 0);
             if (choice >= 0 && choice < RENDERER_BACKEND_COUNT &&
                 (RendererBackend)choice != renderer_backend_current())
             {
@@ -524,7 +473,6 @@ static void change_combo(Panel *panel, int id)
             }
             return;
         case CONTROL_SCENE:
-            choice = (int)SendMessageW(panel->scene_combo, CB_GETCURSEL, 0, 0);
             if (choice >= 0 && choice < SCENE_COUNT)
             {
                 settings_select_scene(s, choice);
@@ -533,7 +481,6 @@ static void change_combo(Panel *panel, int id)
             }
             break;
         case CONTROL_THEME:
-            choice = (int)SendMessageW(panel->theme_combo, CB_GETCURSEL, 0, 0);
             if (choice >= 0 && choice <= 2)
             {
                 s->theme = choice;
@@ -541,7 +488,6 @@ static void change_combo(Panel *panel, int id)
             }
             break;
         case CONTROL_DENSITY:
-            choice = (int)SendMessageW(panel->density_combo, CB_GETCURSEL, 0, 0);
             if (choice >= 0 && choice < SETTINGS_DENSITY_COUNT)
             {
                 settings_select_density(s, choice);
@@ -549,26 +495,16 @@ static void change_combo(Panel *panel, int id)
             }
             break;
         case CONTROL_FPS:
-            read_number_choice(panel->fps_combo, settings_frame_rates, SETTINGS_FPS_COUNT, &s->fps);
+            apply_number_choice(choice, settings_frame_rates, SETTINGS_FPS_COUNT, &s->fps);
             break;
         case CONTROL_PARTIAL:
-            read_number_choice(
-                panel->partial_combo,
-                partial_values,
-                ARRAYSIZE(partial_values),
-                &s->partial_fps
-            );
+            apply_number_choice(choice, partial_values, ARRAYSIZE(partial_values), &s->partial_fps);
             break;
         case CONTROL_SEASON_LENGTH:
-            read_number_choice(
-                panel->season_combo,
-                season_values,
-                ARRAYSIZE(season_values),
-                &s->season_minutes
-            );
+            apply_number_choice(choice, season_values, ARRAYSIZE(season_values),
+                                &s->season_minutes);
             break;
         case CONTROL_SEED:
-            choice = (int)SendMessageW(panel->seed_combo, CB_GETCURSEL, 0, 0);
             if (choice >= 0)
             {
                 LRESULT seed = SendMessageW(panel->seed_combo, CB_GETITEMDATA, choice, 0);
@@ -622,8 +558,8 @@ static void draw_control(Panel *panel, const DRAWITEMSTRUCT *item)
     }
 }
 
-static LRESULT CALLBACK
-slider_proc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data)
+static LRESULT CALLBACK slider_proc(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id,
+                                    DWORD_PTR data)
 {
     Panel *panel = (Panel *)data;
     if (message == WM_PAINT)
@@ -697,12 +633,9 @@ static void preset_dialog(Panel *panel, bool save)
     {
         if (GetSaveFileNameW(&dialog) && !settings_save_preset(panel->settings, file))
         {
-            MessageBoxW(
-                panel->window,
-                L"Could not save this preset. Check the file path and permissions.",
-                L"AsciiWisp",
-                MB_ICONWARNING
-            );
+            MessageBoxW(panel->window,
+                        L"Could not save this preset. Check the file path and permissions.",
+                        L"AsciiWisp", MB_ICONWARNING);
         }
     }
     else if (GetOpenFileNameW(&dialog))
@@ -717,12 +650,8 @@ static void preset_dialog(Panel *panel, bool save)
         }
         else
         {
-            MessageBoxW(
-                panel->window,
-                L"This file does not contain a valid AsciiWisp preset.",
-                L"AsciiWisp",
-                MB_ICONWARNING
-            );
+            MessageBoxW(panel->window, L"This file does not contain a valid AsciiWisp preset.",
+                        L"AsciiWisp", MB_ICONWARNING);
         }
     }
 }
@@ -738,15 +667,8 @@ static void open_presets(Panel *panel)
     AppendMenuW(menu, MF_STRING, PRESET_LOAD, L"Load preset...");
     RECT rect;
     GetWindowRect(panel->presets_button, &rect);
-    UINT chosen = TrackPopupMenu(
-        menu,
-        TPM_RETURNCMD | TPM_LEFTALIGN | TPM_BOTTOMALIGN,
-        rect.left,
-        rect.top,
-        0,
-        panel->window,
-        NULL
-    );
+    UINT chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_BOTTOMALIGN, rect.left,
+                                 rect.top, 0, panel->window, NULL);
     DestroyMenu(menu);
     if (chosen == PRESET_SAVE)
     {
@@ -837,7 +759,7 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
             int id = LOWORD(wp), notification = HIWORD(wp);
             if (notification == CBN_SELCHANGE)
             {
-                change_combo(panel, id);
+                change_combo(panel, id, (HWND)lp);
                 return 0;
             }
             if (notification == BN_CLICKED)
@@ -846,21 +768,16 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
                 {
                     case CONTROL_SEASONAL:
                         panel->settings->seasonal =
-                            SendMessageW(panel->seasonal, BM_GETCHECK, 0, 0) == BST_CHECKED;
+                            SendMessageW((HWND)lp, BM_GETCHECK, 0, 0) == BST_CHECKED;
                         panel->changed = true;
                         return 0;
                     case CONTROL_STARTUP:
                     {
-                        bool enabled =
-                            SendMessageW(panel->startup, BM_GETCHECK, 0, 0) == BST_CHECKED;
+                        bool enabled = SendMessageW((HWND)lp, BM_GETCHECK, 0, 0) == BST_CHECKED;
                         if (!settings_set_startup(enabled))
                         {
-                            MessageBoxW(
-                                hwnd,
-                                L"Unable to change startup setting.",
-                                L"AsciiWisp",
-                                MB_ICONWARNING
-                            );
+                            MessageBoxW(hwnd, L"Unable to change startup setting.", L"AsciiWisp",
+                                        MB_ICONWARNING);
                         }
                         panel_sync(panel);
                         return 0;
@@ -873,7 +790,7 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
                         return 0;
                     case CONTROL_STATIC:
                         panel->settings->static_mode =
-                            SendMessageW(panel->static_toggle, BM_GETCHECK, 0, 0) == BST_CHECKED;
+                            SendMessageW((HWND)lp, BM_GETCHECK, 0, 0) == BST_CHECKED;
                         panel->changed = true;
                         return 0;
                     case CONTROL_PRESETS:
@@ -881,7 +798,7 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
                         return 0;
                     case CONTROL_PREVIEW:
                         panel->settings->show_preview =
-                            SendMessageW(panel->preview_toggle, BM_GETCHECK, 0, 0) == BST_CHECKED;
+                            SendMessageW((HWND)lp, BM_GETCHECK, 0, 0) == BST_CHECKED;
                         panel->changed = true;
                         resize_mode(panel);
                         panel_sync(panel);
@@ -904,22 +821,8 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
 
 static HFONT panel_font(int height, int weight)
 {
-    return CreateFontW(
-        height,
-        0,
-        0,
-        0,
-        weight,
-        FALSE,
-        FALSE,
-        FALSE,
-        DEFAULT_CHARSET,
-        0,
-        0,
-        CLEARTYPE_QUALITY,
-        DEFAULT_PITCH,
-        L"Segoe UI"
-    );
+    return CreateFontW(height, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0,
+                       CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
 }
 
 bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
@@ -956,25 +859,13 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
         panel_close(panel);
         return false;
     }
-    RECT rect = { 0,
-                  0,
-                  settings->show_preview ? 1180 : 380,
+    RECT rect = { 0, 0, settings->show_preview ? 1180 : 380,
                   settings->scene == SCENE_FOREST ? 810 : 666 };
     AdjustWindowRectEx(&rect, WS_OVERLAPPEDWINDOW, FALSE, WS_EX_APPWINDOW);
-    panel->window = CreateWindowExW(
-        WS_EX_APPWINDOW,
-        L"AsciiWallpaperSettings",
-        L"AsciiWisp | Settings",
-        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-        CW_USEDEFAULT,
-        CW_USEDEFAULT,
-        rect.right - rect.left,
-        rect.bottom - rect.top,
-        NULL,
-        NULL,
-        instance,
-        panel
-    );
+    panel->window = CreateWindowExW(WS_EX_APPWINDOW, L"AsciiWallpaperSettings",
+                                    L"AsciiWisp | Settings", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                                    CW_USEDEFAULT, CW_USEDEFAULT, rect.right - rect.left,
+                                    rect.bottom - rect.top, NULL, NULL, instance, panel);
     if (!panel->window)
     {
         panel_close(panel);
@@ -998,7 +889,11 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     {
         density[i] = settings_densities[i].label;
     }
-    const WCHAR *renderers[] = { L"OpenGL 3.3", L"Direct3D 11" };
+    const WCHAR *renderers[RENDERER_BACKEND_COUNT];
+    for (int i = 0; i < RENDERER_BACKEND_COUNT; i++)
+    {
+        renderers[i] = renderer_backend_name((RendererBackend)i);
+    }
     label(panel, L"Scene", 24, 68, 326, 20);
     panel->scene_combo = combo(panel, 24, 93, 326, CONTROL_SCENE, scenes, SCENE_COUNT);
     panel->theme_label = label(panel, L"Forest palette", 24, 132, 326, 20);
@@ -1007,43 +902,19 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     panel->density_combo =
         combo(panel, 24, 221, 326, CONTROL_DENSITY, density, SETTINGS_DENSITY_COUNT);
     panel->fps_label = label(panel, L"Visible FPS", 24, 260, 155, 20);
-    panel->fps_combo = number_combo(
-        panel,
-        24,
-        285,
-        153,
-        CONTROL_FPS,
-        settings_frame_rates,
-        SETTINGS_FPS_COUNT,
-        L"FPS"
-    );
+    panel->fps_combo = number_combo(panel, 24, 285, 153, CONTROL_FPS, settings_frame_rates,
+                                    SETTINGS_FPS_COUNT, L"FPS");
     panel->partial_label = label(panel, L"Partial FPS", 197, 260, 153, 20);
-    panel->partial_combo = number_combo(
-        panel,
-        197,
-        285,
-        153,
-        CONTROL_PARTIAL,
-        partial_values,
-        ARRAYSIZE(partial_values),
-        L"FPS"
-    );
+    panel->partial_combo = number_combo(panel, 197, 285, 153, CONTROL_PARTIAL, partial_values,
+                                        ARRAYSIZE(partial_values), L"FPS");
     for (int i = 0; i < 4; i++)
     {
         int y = 326 + i * 57;
         panel->slider_label[i] = label(panel, labels[i], 24, y, 239, 20);
         panel->value[i] = make_control(panel, L"STATIC", L"100%", SS_RIGHT, 280, y, 70, 20, 0);
-        panel->slider[i] = make_control(
-            panel,
-            TRACKBAR_CLASSW,
-            L"",
-            TBS_HORZ | TBS_NOTICKS | WS_TABSTOP,
-            16,
-            y + 22,
-            342,
-            29,
-            CONTROL_WIND + i
-        );
+        panel->slider[i] =
+            make_control(panel, TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 16,
+                         y + 22, 342, 29, CONTROL_WIND + i);
         int low = i == 2 ? 20 : 0, high = i == 0 ? 250 : i == 2 ? 180 : 200;
         SendMessageW(panel->slider[i], TBM_SETRANGE, TRUE, MAKELPARAM(low, high));
         SendMessageW(panel->slider[i], TBM_SETLINESIZE, 0, 5);
@@ -1051,16 +922,8 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     }
     panel->seasonal = checkbox(panel, L"Seasonal color cycle", 24, 558, 326, 28, CONTROL_SEASONAL);
     panel->cycle_label = label(panel, L"Cycle length", 24, 597, 145, 22);
-    panel->season_combo = number_combo(
-        panel,
-        197,
-        593,
-        153,
-        CONTROL_SEASON_LENGTH,
-        season_values,
-        ARRAYSIZE(season_values),
-        L"minutes"
-    );
+    panel->season_combo = number_combo(panel, 197, 593, 153, CONTROL_SEASON_LENGTH, season_values,
+                                       ARRAYSIZE(season_values), L"minutes");
     panel->startup =
         checkbox(panel, L"Launch when Windows starts", 24, 637, 326, 28, CONTROL_STARTUP);
     panel->seed_label = label(panel, L"Saved seeds", 24, 680, 145, 24);
@@ -1068,17 +931,9 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     panel->renderer_label = label(panel, L"Renderer", 24, 715, 145, 22);
     panel->renderer_combo =
         combo(panel, 197, 710, 153, CONTROL_RENDERER, renderers, RENDERER_BACKEND_COUNT);
-    panel->host = make_control(
-        panel,
-        L"STATIC",
-        L"",
-        SS_BLACKRECT | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
-        382,
-        68,
-        744,
-        420,
-        0
-    );
+    panel->host =
+        make_control(panel, L"STATIC", L"", SS_BLACKRECT | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 382,
+                     68, 744, 420, 0);
     panel->caption =
         label(panel, L"Changes apply live and are saved automatically.", 382, 578, 650, 24);
     panel->regenerate = button(panel, L"Regenerate", 24, 652, 103, 34, CONTROL_REGEN);

@@ -11,10 +11,10 @@ AllowShortCaseLabelsOnASingleLine: false
 AllowShortEnumsOnASingleLine: false
 InsertBraces: true
 SeparateDefinitionBlocks: Always
-BinPackArguments: false
-BinPackParameters: false
-AllowAllArgumentsOnNextLine: false
-AlignAfterOpenBracket: BlockIndent
+BinPackArguments: true
+BinPackParameters: true
+AllowAllArgumentsOnNextLine: true
+AlignAfterOpenBracket: Align
 PointerAlignment: Right
 Cpp11BracedListStyle: false
 BreakBeforeBinaryOperators: None
@@ -22,4 +22,4 @@ IndentCaseLabels: true
 BreakStringLiterals: false
 ReflowComments: false
 AllowShortLambdasOnASingleLine: None
-AllowAllParametersOfDeclarationOnNextLine: false
+AllowAllParametersOfDeclarationOnNextLine: true
