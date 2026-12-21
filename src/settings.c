@@ -5,6 +5,36 @@
 #include <stdio.h>
 #include <errno.h>
 
+const DensityPreset settings_densities[SETTINGS_DENSITY_COUNT] = {
+    { 7, 11, L"Fine characters" },
+    { 9, 13, L"Normal characters" },
+    { 12, 18, L"Large characters" }
+};
+
+const int settings_frame_rates[SETTINGS_FPS_COUNT] = { 30, 60, 120, 180 };
+
+int settings_density_index(const Settings *settings)
+{
+    for (int i = 0; i < SETTINGS_DENSITY_COUNT; i++)
+    {
+        if (settings->cell_width == settings_densities[i].width &&
+            settings->cell_height == settings_densities[i].height)
+        {
+            return i;
+        }
+    }
+    return SETTINGS_DENSITY_COUNT;
+}
+
+void settings_select_density(Settings *settings, int index)
+{
+    if (index >= 0 && index < SETTINGS_DENSITY_COUNT)
+    {
+        settings->cell_width = settings_densities[index].width;
+        settings->cell_height = settings_densities[index].height;
+    }
+}
+
 static int clampi(int value, int lo, int hi)
 {
     return value < lo ? lo : value > hi ? hi : value;
@@ -153,23 +183,66 @@ void settings_regenerate(Settings *settings)
     settings_select_seed(settings, seed);
 }
 
+typedef enum
+{
+    SETTING_INTEGER,
+    SETTING_PERCENT,
+    SETTING_TOGGLE
+} SettingType;
+
+typedef struct
+{
+    const WCHAR *key;
+    size_t offset;
+    SettingType type;
+    int default_value;
+    int minimum;
+    int maximum;
+    bool required_in_preset;
+} SettingField;
+
+// One definition per INI field supplies defaults, limits, and its storage type.
+static const SettingField setting_fields[] = {
+    { L"fps", offsetof(Settings, fps), SETTING_INTEGER, 180, 15, 240, true },
+    { L"partial_fps", offsetof(Settings, partial_fps), SETTING_INTEGER, 60, 10, 120, false },
+    { L"cell_width", offsetof(Settings, cell_width), SETTING_INTEGER, 9, 6, 24, true },
+    { L"cell_height", offsetof(Settings, cell_height), SETTING_INTEGER, 13, 9, 36, true },
+    { L"theme", offsetof(Settings, theme), SETTING_INTEGER, 0, 0, 2, false },
+    { L"scene", offsetof(Settings, scene), SETTING_INTEGER, 0, 0, SCENE_COUNT - 1, true },
+    { L"wind_percent", offsetof(Settings, wind), SETTING_PERCENT, 100, 0, 250, false },
+    { L"glow_percent", offsetof(Settings, glow), SETTING_PERCENT, 80, 0, 200, false },
+    { L"brightness_percent", offsetof(Settings, brightness), SETTING_PERCENT, 110, 20, 180, false },
+    { L"idle_seconds", offsetof(Settings, idle_seconds), SETTING_INTEGER, 300, 0, 3600, false },
+    { L"mouse_percent", offsetof(Settings, mouse), SETTING_PERCENT, 65, 0, 200, false },
+    { L"seasonal", offsetof(Settings, seasonal), SETTING_TOGGLE, 1, 0, 1, false },
+    { L"season_minutes", offsetof(Settings, season_minutes), SETTING_INTEGER, 20, 1, 120, false },
+    { L"show_preview", offsetof(Settings, show_preview), SETTING_TOGGLE, 0, 0, 1, false },
+    { L"static_mode", offsetof(Settings, static_mode), SETTING_TOGGLE, 0, 0, 1, false }
+};
+
 static void read_values(Settings *settings)
 {
-    settings->fps = read_i(settings, L"fps", 180, 15, 240);
-    settings->partial_fps = read_i(settings, L"partial_fps", 60, 10, 120);
-    settings->cell_width = read_i(settings, L"cell_width", 9, 6, 24);
-    settings->cell_height = read_i(settings, L"cell_height", 13, 9, 36);
-    settings->theme = read_i(settings, L"theme", 0, 0, 2);
-    settings->scene = read_i(settings, L"scene", 0, 0, SCENE_COUNT - 1);
-    settings->wind = (float)read_i(settings, L"wind_percent", 100, 0, 250) / 100;
-    settings->glow = (float)read_i(settings, L"glow_percent", 80, 0, 200) / 100;
-    settings->brightness = (float)read_i(settings, L"brightness_percent", 110, 20, 180) / 100;
-    settings->idle_seconds = read_i(settings, L"idle_seconds", 300, 0, 3600);
-    settings->mouse = (float)read_i(settings, L"mouse_percent", 65, 0, 200) / 100;
-    settings->seasonal = read_i(settings, L"seasonal", 1, 0, 1) != 0;
-    settings->show_preview = read_i(settings, L"show_preview", 0, 0, 1) != 0;
-    settings->static_mode = read_i(settings, L"static_mode", 0, 0, 1) != 0;
-    settings->season_minutes = read_i(settings, L"season_minutes", 20, 1, 120);
+    for (size_t i = 0; i < ARRAYSIZE(setting_fields); i++)
+    {
+        const SettingField *field = &setting_fields[i];
+        void *member = (unsigned char *)settings + field->offset;
+        int value =
+            read_i(settings, field->key, field->default_value, field->minimum, field->maximum);
+
+        switch (field->type)
+        {
+            case SETTING_INTEGER:
+                *(int *)member = value;
+                break;
+            case SETTING_PERCENT:
+                *(float *)member = (float)value / 100;
+                break;
+            case SETTING_TOGGLE:
+                *(bool *)member = value != 0;
+                break;
+        }
+    }
+
     uint32_t legacy =
         (uint32_t)GetPrivateProfileIntW(L"wallpaper", L"seed", 182704, settings->path);
     for (int i = 0; i < SCENE_COUNT; i++)
@@ -194,21 +267,26 @@ void settings_load(Settings *settings)
 static bool write_values(const Settings *settings, const WCHAR *path)
 {
     bool ok = true;
-    ok &= write_i(path, L"fps", settings->fps);
-    ok &= write_i(path, L"partial_fps", settings->partial_fps);
-    ok &= write_i(path, L"cell_width", settings->cell_width);
-    ok &= write_i(path, L"cell_height", settings->cell_height);
-    ok &= write_i(path, L"theme", settings->theme);
-    ok &= write_i(path, L"scene", settings->scene);
-    ok &= write_i(path, L"wind_percent", (int)(settings->wind * 100 + .5f));
-    ok &= write_i(path, L"glow_percent", (int)(settings->glow * 100 + .5f));
-    ok &= write_i(path, L"brightness_percent", (int)(settings->brightness * 100 + .5f));
-    ok &= write_i(path, L"idle_seconds", settings->idle_seconds);
-    ok &= write_i(path, L"mouse_percent", (int)(settings->mouse * 100 + .5f));
-    ok &= write_i(path, L"seasonal", settings->seasonal ? 1 : 0);
-    ok &= write_i(path, L"season_minutes", settings->season_minutes);
-    ok &= write_i(path, L"show_preview", settings->show_preview ? 1 : 0);
-    ok &= write_i(path, L"static_mode", settings->static_mode ? 1 : 0);
+    for (size_t i = 0; i < ARRAYSIZE(setting_fields); i++)
+    {
+        const SettingField *field = &setting_fields[i];
+        const void *member = (const unsigned char *)settings + field->offset;
+        int value = 0;
+        switch (field->type)
+        {
+            case SETTING_INTEGER:
+                value = *(const int *)member;
+                break;
+            case SETTING_PERCENT:
+                value = (int)(*(const float *)member * 100 + .5f);
+                break;
+            case SETTING_TOGGLE:
+                value = *(const bool *)member ? 1 : 0;
+                break;
+        }
+        ok &= write_i(path, field->key, value);
+    }
+
     for (int i = 0; i < SCENE_COUNT; i++)
     {
         WCHAR key[24], value[32];
@@ -271,9 +349,16 @@ bool settings_load_preset(Settings *settings, const WCHAR *path)
     {
         return false;
     }
-    if (!has_integer(path, L"scene", 0, SCENE_COUNT - 1) ||
-        !has_integer(path, L"seed", 0, UINT32_MAX) || !has_integer(path, L"cell_width", 6, 24) ||
-        !has_integer(path, L"cell_height", 9, 36) || !has_integer(path, L"fps", 15, 240))
+    for (size_t i = 0; i < ARRAYSIZE(setting_fields); i++)
+    {
+        const SettingField *field = &setting_fields[i];
+        if (field->required_in_preset &&
+            !has_integer(path, field->key, field->minimum, field->maximum))
+        {
+            return false;
+        }
+    }
+    if (!has_integer(path, L"seed", 0, UINT32_MAX))
     {
         return false;
     }

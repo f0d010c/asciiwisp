@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(AsciiWisp VERSION 1.0.2 LANGUAGES C)
+project(AsciiWisp VERSION 1.0.3 LANGUAGES C)
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 # Keep the release portable on Windows without a separate Visual C++ runtime.
@@ -16,11 +16,39 @@ FetchContent_Declare(glfw GIT_REPOSITORY https://github.com/glfw/glfw.git GIT_TA
 FetchContent_MakeAvailable(glfw)
 add_library(glad STATIC external/glad/src/gl.c)
 target_include_directories(glad PUBLIC external/glad/include)
-set(ASCIIWISP_SOURCES src/main.c src/render_common.c src/renderer_backend.c src/scene.c src/environments.c src/desktop.c src/settings.c src/panel.c assets/app.rc)
+# Embed shader files at build time so both portable executables remain self-contained.
+set(SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${SHADER_DIR}/frame.glsl"
+    "${SHADER_DIR}/vertex_effects.glsl"
+    "${SHADER_DIR}/fragment_effects.glsl"
+    "${SHADER_DIR}/opengl.vert"
+    "${SHADER_DIR}/opengl.frag"
+    "${SHADER_DIR}/direct3d.hlsl")
+file(READ "${SHADER_DIR}/frame.glsl" FRAME_FIELDS)
+file(READ "${SHADER_DIR}/vertex_effects.glsl" VERTEX_EFFECTS)
+file(READ "${SHADER_DIR}/fragment_effects.glsl" FRAGMENT_EFFECTS)
+function(embed_shader variable filename)
+    file(READ "${SHADER_DIR}/${filename}" source)
+    string(REPLACE "#include \"frame.glsl\"" "${FRAME_FIELDS}" source "${source}")
+    string(REPLACE "#include \"vertex_effects.glsl\"" "${VERTEX_EFFECTS}" source "${source}")
+    string(REPLACE "#include \"fragment_effects.glsl\"" "${FRAGMENT_EFFECTS}" source "${source}")
+    string(REPLACE "\r\n" "\n" source "${source}")
+    string(REPLACE "\\" "\\\\" source "${source}")
+    string(REPLACE "\"" "\\\"" source "${source}")
+    string(REPLACE "\n" "\\n\"\n\"" source "${source}")
+    set(${variable} "\"${source}\"" PARENT_SCOPE)
+endfunction()
+embed_shader(OPENGL_VERTEX opengl.vert)
+embed_shader(OPENGL_FRAGMENT opengl.frag)
+embed_shader(D3D_SHADER direct3d.hlsl)
+configure_file("${SHADER_DIR}/embedded_shaders.h.in" generated/embedded_shaders.h @ONLY)
+
+set(ASCIIWISP_SOURCES src/main.c src/tray.c src/preview.c src/render_common.c src/renderer_backend.c src/scene.c src/environments.c src/desktop.c src/settings.c src/panel.c assets/app.rc)
 add_executable(AsciiWisp WIN32 ${ASCIIWISP_SOURCES} src/renderer.c)
 add_executable(AsciiWispD3D11 WIN32 ${ASCIIWISP_SOURCES} src/renderer_d3d11.c)
 foreach(target AsciiWisp AsciiWispD3D11)
-    target_include_directories(${target} PRIVATE assets)
+    target_include_directories(${target} PRIVATE assets "${CMAKE_CURRENT_BINARY_DIR}/generated")
     target_link_libraries(${target} PRIVATE glfw gdi32 user32 shell32 dwmapi wtsapi32 advapi32 psapi comctl32 uxtheme comdlg32)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
     if(MSVC)

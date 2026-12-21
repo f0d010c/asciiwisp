@@ -212,7 +212,8 @@ Static mode nearly eliminates ongoing CPU and GPU work by retaining the scene an
 ### Rendering strategy
 
 - Instanced drawing of characters using a GDI-generated glyph texture atlas.
-- Static scene data uploaded when generating a scene, with animation performed by GLSL or HLSL shaders.
+- Static scene data uploaded when generating a scene, with shared shader effects compiled for GLSL and HLSL.
+- Frame parameters uploaded through one shared uniform layout on either graphics backend.
 - A small streaming buffer for dynamic forest particles.
 - Frame timing based on elapsed time and waitable timers.
 - Optional live settings preview with its own graphics resources, released when disabled.
@@ -238,12 +239,15 @@ flowchart TD
 
 | Module | Responsibility |
 | --- | --- |
-| [main.c](src/main.c) | Application lifecycle, tray commands, frame scheduling and profiling |
+| [main.c](src/main.c) | Application lifecycle, frame scheduling and profiling |
+| [tray.c](src/tray.c) | Tray icon, menu and commands |
+| [preview.c](src/preview.c) | Live settings preview and its renderer lifecycle |
 | [scene.c](src/scene.c) | Forest and sakura generation, leaf and petal simulation, shared scene utilities |
 | [environments.c](src/environments.c) | The six additional procedural environments |
-| [render_common.c](src/render_common.c) | Shared glyph atlas and rendering parameters |
-| [renderer.c](src/renderer.c) | OpenGL instanced rendering, GLSL shaders and GPU resource lifetime |
-| [renderer_d3d11.c](src/renderer_d3d11.c) | Direct3D 11 instanced rendering, HLSL shaders and GPU resource lifetime |
+| [render_common.c](src/render_common.c) | Shared glyph atlas, frame uniforms and scene rebuilding |
+| [shaders](src/shaders/) | Shared glyph animation and shading, with OpenGL and Direct3D entry points |
+| [renderer.c](src/renderer.c) | OpenGL instanced rendering, uniform buffers and GPU resource lifetime |
+| [renderer_d3d11.c](src/renderer_d3d11.c) | Direct3D 11 instanced rendering, constant buffers and GPU resource lifetime |
 | [renderer_backend.c](src/renderer_backend.c) | Renderer selection, persistence and executable paths |
 | [desktop.c](src/desktop.c) | Explorer attachment, visibility detection and idle checks |
 | [settings.c](src/settings.c) | Configuration, seed history and portable presets |

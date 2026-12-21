@@ -30,7 +30,6 @@ static const WCHAR *labels[] = { L"Wind strength",
                                  L"Glyph glow",
                                  L"Brightness",
                                  L"Cursor influence" };
-static const int fps_values[] = { 30, 60, 120, 180 };
 static const int partial_values[] = { 15, 30, 60, 90 };
 static const int season_values[] = { 5, 20, 60 };
 
@@ -218,6 +217,60 @@ static HWND combo(Panel *panel, int x, int y, int w, int id, const WCHAR **items
     );
     SetWindowSubclass(result, combo_proc, 1, (DWORD_PTR)panel);
     return result;
+}
+
+static HWND checkbox(Panel *panel, const WCHAR *text, int x, int y, int width, int height, int id)
+{
+    HWND window =
+        make_control(panel, L"BUTTON", text, BS_AUTOCHECKBOX | WS_TABSTOP, x, y, width, height, id);
+    SetWindowSubclass(window, checkbox_proc, 2, (DWORD_PTR)panel);
+    return window;
+}
+
+static HWND button(Panel *panel, const WCHAR *text, int x, int y, int width, int height, int id)
+{
+    return make_control(panel, L"BUTTON", text, BS_OWNERDRAW | WS_TABSTOP, x, y, width, height, id);
+}
+
+static void set_checked(HWND window, bool checked)
+{
+    SendMessageW(window, BM_SETCHECK, checked ? BST_CHECKED : BST_UNCHECKED, 0);
+}
+
+static HWND number_combo(
+    Panel *panel,
+    int x,
+    int y,
+    int width,
+    int id,
+    const int *values,
+    int count,
+    const WCHAR *unit
+)
+{
+    HWND window = combo(panel, x, y, width, id, NULL, 0);
+    for (int i = 0; i < count; i++)
+    {
+        WCHAR label[50];
+        swprintf(label, ARRAYSIZE(label), L"%d %ls", values[i], unit);
+        SendMessageW(window, CB_ADDSTRING, 0, (LPARAM)label);
+    }
+    return window;
+}
+
+static void read_number_choice(HWND window, const int *values, int count, int *setting)
+{
+    int choice = (int)SendMessageW(window, CB_GETCURSEL, 0, 0);
+    if (choice >= 0 && choice < count)
+    {
+        *setting = values[choice];
+    }
+}
+
+static float *slider_setting(Settings *settings, int index)
+{
+    float *values[] = { &settings->wind, &settings->glow, &settings->brightness, &settings->mouse };
+    return values[index];
 }
 
 static void set_percent(Panel *panel, int i, float value)
@@ -410,43 +463,25 @@ void panel_sync(Panel *panel)
     Settings *s = panel->settings;
     SendMessageW(panel->scene_combo, CB_SETCURSEL, s->scene, 0);
     SendMessageW(panel->theme_combo, CB_SETCURSEL, s->theme, 0);
-    int density = s->cell_width == 7 && s->cell_height == 11    ? 0
-                  : s->cell_width == 9 && s->cell_height == 13  ? 1
-                  : s->cell_width == 12 && s->cell_height == 18 ? 2
-                                                                : 3;
-    if (SendMessageW(panel->density_combo, CB_GETCOUNT, 0, 0) > 3)
+    int density = settings_density_index(s);
+    if (SendMessageW(panel->density_combo, CB_GETCOUNT, 0, 0) > SETTINGS_DENSITY_COUNT)
     {
-        SendMessageW(panel->density_combo, CB_DELETESTRING, 3, 0);
+        SendMessageW(panel->density_combo, CB_DELETESTRING, SETTINGS_DENSITY_COUNT, 0);
     }
-    if (density == 3)
+    if (density == SETTINGS_DENSITY_COUNT)
     {
         WCHAR text[50];
         swprintf(text, 50, L"%d x %d pixels", s->cell_width, s->cell_height);
         SendMessageW(panel->density_combo, CB_ADDSTRING, 0, (LPARAM)text);
     }
     SendMessageW(panel->density_combo, CB_SETCURSEL, density, 0);
-    select_number(panel->fps_combo, fps_values, 4, s->fps, L"FPS");
+    select_number(panel->fps_combo, settings_frame_rates, SETTINGS_FPS_COUNT, s->fps, L"FPS");
     select_number(panel->partial_combo, partial_values, 4, s->partial_fps, L"FPS");
     select_number(panel->season_combo, season_values, 3, s->season_minutes, L"minutes");
-    SendMessageW(panel->seasonal, BM_SETCHECK, s->seasonal ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(
-        panel->startup,
-        BM_SETCHECK,
-        settings_startup_enabled() ? BST_CHECKED : BST_UNCHECKED,
-        0
-    );
-    SendMessageW(
-        panel->preview_toggle,
-        BM_SETCHECK,
-        s->show_preview ? BST_CHECKED : BST_UNCHECKED,
-        0
-    );
-    SendMessageW(
-        panel->static_toggle,
-        BM_SETCHECK,
-        s->static_mode ? BST_CHECKED : BST_UNCHECKED,
-        0
-    );
+    set_checked(panel->seasonal, s->seasonal);
+    set_checked(panel->startup, settings_startup_enabled());
+    set_checked(panel->preview_toggle, s->show_preview);
+    set_checked(panel->static_toggle, s->static_mode);
     RendererBackend current = renderer_backend_current();
     WCHAR other[MAX_PATH];
     SendMessageW(panel->renderer_combo, CB_SETCURSEL, current, 0);
@@ -457,10 +492,10 @@ void panel_sync(Panel *panel)
             other
         )
     );
-    set_percent(panel, 0, s->wind);
-    set_percent(panel, 1, s->glow);
-    set_percent(panel, 2, s->brightness);
-    set_percent(panel, 3, s->mouse);
+    for (int i = 0; i < (int)ARRAYSIZE(panel->slider); i++)
+    {
+        set_percent(panel, i, *slider_setting(s, i));
+    }
     WCHAR name[128];
     swprintf(name, 128, L"%ls  |  Live preview", scene_name(s->scene));
     SetWindowTextW(panel->preview_label, name);
@@ -507,34 +542,30 @@ static void change_combo(Panel *panel, int id)
             break;
         case CONTROL_DENSITY:
             choice = (int)SendMessageW(panel->density_combo, CB_GETCURSEL, 0, 0);
-            if (choice >= 0 && choice < 3)
+            if (choice >= 0 && choice < SETTINGS_DENSITY_COUNT)
             {
-                const int widths[] = { 7, 9, 12 }, heights[] = { 11, 13, 18 };
-                s->cell_width = widths[choice];
-                s->cell_height = heights[choice];
+                settings_select_density(s, choice);
                 panel->rebuild = true;
             }
             break;
         case CONTROL_FPS:
-            choice = (int)SendMessageW(panel->fps_combo, CB_GETCURSEL, 0, 0);
-            if (choice >= 0 && choice < 4)
-            {
-                s->fps = fps_values[choice];
-            }
+            read_number_choice(panel->fps_combo, settings_frame_rates, SETTINGS_FPS_COUNT, &s->fps);
             break;
         case CONTROL_PARTIAL:
-            choice = (int)SendMessageW(panel->partial_combo, CB_GETCURSEL, 0, 0);
-            if (choice >= 0 && choice < 4)
-            {
-                s->partial_fps = partial_values[choice];
-            }
+            read_number_choice(
+                panel->partial_combo,
+                partial_values,
+                ARRAYSIZE(partial_values),
+                &s->partial_fps
+            );
             break;
         case CONTROL_SEASON_LENGTH:
-            choice = (int)SendMessageW(panel->season_combo, CB_GETCURSEL, 0, 0);
-            if (choice >= 0 && choice < 3)
-            {
-                s->season_minutes = season_values[choice];
-            }
+            read_number_choice(
+                panel->season_combo,
+                season_values,
+                ARRAYSIZE(season_values),
+                &s->season_minutes
+            );
             break;
         case CONTROL_SEED:
             choice = (int)SendMessageW(panel->seed_combo, CB_GETCURSEL, 0, 0);
@@ -795,22 +826,7 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
             if (i >= 0 && i < 4)
             {
                 float value = (float)SendMessageW(panel->slider[i], TBM_GETPOS, 0, 0) / 100;
-                if (i == 0)
-                {
-                    panel->settings->wind = value;
-                }
-                else if (i == 1)
-                {
-                    panel->settings->glow = value;
-                }
-                else if (i == 2)
-                {
-                    panel->settings->brightness = value;
-                }
-                else
-                {
-                    panel->settings->mouse = value;
-                }
+                *slider_setting(panel->settings, i) = value;
                 set_percent(panel, i, value);
                 panel->changed = true;
             }
@@ -886,6 +902,26 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
     return DefWindowProcW(hwnd, message, wp, lp);
 }
 
+static HFONT panel_font(int height, int weight)
+{
+    return CreateFontW(
+        height,
+        0,
+        0,
+        0,
+        weight,
+        FALSE,
+        FALSE,
+        FALSE,
+        DEFAULT_CHARSET,
+        0,
+        0,
+        CLEARTYPE_QUALITY,
+        DEFAULT_PITCH,
+        L"Segoe UI"
+    );
+}
+
 bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
 {
     if (panel->window)
@@ -904,38 +940,8 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     panel->surface = CreateSolidBrush(RGB(34, 39, 47));
     panel->accent = CreateSolidBrush(RGB(231, 182, 88));
     panel->track = CreateSolidBrush(RGB(62, 68, 79));
-    panel->font = CreateFontW(
-        -17,
-        0,
-        0,
-        0,
-        FW_NORMAL,
-        FALSE,
-        FALSE,
-        FALSE,
-        DEFAULT_CHARSET,
-        0,
-        0,
-        CLEARTYPE_QUALITY,
-        DEFAULT_PITCH,
-        L"Segoe UI"
-    );
-    panel->title_font = CreateFontW(
-        -25,
-        0,
-        0,
-        0,
-        FW_SEMIBOLD,
-        FALSE,
-        FALSE,
-        FALSE,
-        DEFAULT_CHARSET,
-        0,
-        0,
-        CLEARTYPE_QUALITY,
-        DEFAULT_PITCH,
-        L"Segoe UI"
-    );
+    panel->font = panel_font(-17, FW_NORMAL);
+    panel->title_font = panel_font(-25, FW_SEMIBOLD);
     WNDCLASSEXW cls = { 0 };
     cls.cbSize = sizeof cls;
     cls.lpfnWndProc = panel_proc;
@@ -978,30 +984,8 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     DwmSetWindowAttribute(panel->window, 20, &dark, sizeof dark);
     HWND heading = label(panel, L"Appearance", 24, 24, 171, 32);
     SendMessageW(heading, WM_SETFONT, (WPARAM)panel->title_font, TRUE);
-    panel->preview_toggle = make_control(
-        panel,
-        L"BUTTON",
-        L"Live preview",
-        BS_AUTOCHECKBOX | WS_TABSTOP,
-        202,
-        10,
-        148,
-        24,
-        CONTROL_PREVIEW
-    );
-    SetWindowSubclass(panel->preview_toggle, checkbox_proc, 2, (DWORD_PTR)panel);
-    panel->static_toggle = make_control(
-        panel,
-        L"BUTTON",
-        L"Static mode",
-        BS_AUTOCHECKBOX | WS_TABSTOP,
-        202,
-        36,
-        148,
-        24,
-        CONTROL_STATIC
-    );
-    SetWindowSubclass(panel->static_toggle, checkbox_proc, 2, (DWORD_PTR)panel);
+    panel->preview_toggle = checkbox(panel, L"Live preview", 202, 10, 148, 24, CONTROL_PREVIEW);
+    panel->static_toggle = checkbox(panel, L"Static mode", 202, 36, 148, 24, CONTROL_STATIC);
     panel->preview_label = label(panel, L"Live preview", 382, 36, 744, 24);
     const WCHAR *scenes[SCENE_COUNT];
     for (int i = 0; i < SCENE_COUNT; i++)
@@ -1009,21 +993,41 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
         scenes[i] = scene_name(i);
     }
     const WCHAR *themes[] = { L"Autumn gold", L"Emerald", L"Moonlight" };
-    const WCHAR *density[] = { L"Fine characters", L"Normal characters", L"Large characters" };
+    const WCHAR *density[SETTINGS_DENSITY_COUNT];
+    for (int i = 0; i < SETTINGS_DENSITY_COUNT; i++)
+    {
+        density[i] = settings_densities[i].label;
+    }
     const WCHAR *renderers[] = { L"OpenGL 3.3", L"Direct3D 11" };
-    const WCHAR *fps[] = { L"30 FPS", L"60 FPS", L"120 FPS", L"180 FPS" };
-    const WCHAR *partial[] = { L"15 FPS", L"30 FPS", L"60 FPS", L"90 FPS" };
-    const WCHAR *season[] = { L"5 minutes", L"20 minutes", L"60 minutes" };
     label(panel, L"Scene", 24, 68, 326, 20);
     panel->scene_combo = combo(panel, 24, 93, 326, CONTROL_SCENE, scenes, SCENE_COUNT);
     panel->theme_label = label(panel, L"Forest palette", 24, 132, 326, 20);
     panel->theme_combo = combo(panel, 24, 157, 326, CONTROL_THEME, themes, 3);
     panel->density_label = label(panel, L"Character density", 24, 196, 326, 20);
-    panel->density_combo = combo(panel, 24, 221, 326, CONTROL_DENSITY, density, 3);
+    panel->density_combo =
+        combo(panel, 24, 221, 326, CONTROL_DENSITY, density, SETTINGS_DENSITY_COUNT);
     panel->fps_label = label(panel, L"Visible FPS", 24, 260, 155, 20);
-    panel->fps_combo = combo(panel, 24, 285, 153, CONTROL_FPS, fps, 4);
+    panel->fps_combo = number_combo(
+        panel,
+        24,
+        285,
+        153,
+        CONTROL_FPS,
+        settings_frame_rates,
+        SETTINGS_FPS_COUNT,
+        L"FPS"
+    );
     panel->partial_label = label(panel, L"Partial FPS", 197, 260, 153, 20);
-    panel->partial_combo = combo(panel, 197, 285, 153, CONTROL_PARTIAL, partial, 4);
+    panel->partial_combo = number_combo(
+        panel,
+        197,
+        285,
+        153,
+        CONTROL_PARTIAL,
+        partial_values,
+        ARRAYSIZE(partial_values),
+        L"FPS"
+    );
     for (int i = 0; i < 4; i++)
     {
         int y = 326 + i * 57;
@@ -1045,32 +1049,20 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
         SendMessageW(panel->slider[i], TBM_SETLINESIZE, 0, 5);
         SetWindowSubclass(panel->slider[i], slider_proc, 3, (DWORD_PTR)panel);
     }
-    panel->seasonal = make_control(
-        panel,
-        L"BUTTON",
-        L"Seasonal color cycle",
-        BS_AUTOCHECKBOX | WS_TABSTOP,
-        24,
-        558,
-        326,
-        28,
-        CONTROL_SEASONAL
-    );
-    SetWindowSubclass(panel->seasonal, checkbox_proc, 2, (DWORD_PTR)panel);
+    panel->seasonal = checkbox(panel, L"Seasonal color cycle", 24, 558, 326, 28, CONTROL_SEASONAL);
     panel->cycle_label = label(panel, L"Cycle length", 24, 597, 145, 22);
-    panel->season_combo = combo(panel, 197, 593, 153, CONTROL_SEASON_LENGTH, season, 3);
-    panel->startup = make_control(
+    panel->season_combo = number_combo(
         panel,
-        L"BUTTON",
-        L"Launch when Windows starts",
-        BS_AUTOCHECKBOX | WS_TABSTOP,
-        24,
-        637,
-        326,
-        28,
-        CONTROL_STARTUP
+        197,
+        593,
+        153,
+        CONTROL_SEASON_LENGTH,
+        season_values,
+        ARRAYSIZE(season_values),
+        L"minutes"
     );
-    SetWindowSubclass(panel->startup, checkbox_proc, 2, (DWORD_PTR)panel);
+    panel->startup =
+        checkbox(panel, L"Launch when Windows starts", 24, 637, 326, 28, CONTROL_STARTUP);
     panel->seed_label = label(panel, L"Saved seeds", 24, 680, 145, 24);
     panel->seed_combo = combo(panel, 197, 675, 153, CONTROL_SEED, NULL, 0);
     panel->renderer_label = label(panel, L"Renderer", 24, 715, 145, 22);
@@ -1089,39 +1081,9 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     );
     panel->caption =
         label(panel, L"Changes apply live and are saved automatically.", 382, 578, 650, 24);
-    panel->regenerate = make_control(
-        panel,
-        L"BUTTON",
-        L"Regenerate",
-        BS_OWNERDRAW | WS_TABSTOP,
-        24,
-        652,
-        103,
-        34,
-        CONTROL_REGEN
-    );
-    panel->presets_button = make_control(
-        panel,
-        L"BUTTON",
-        L"Presets...",
-        BS_OWNERDRAW | WS_TABSTOP,
-        136,
-        652,
-        103,
-        34,
-        CONTROL_PRESETS
-    );
-    panel->done = make_control(
-        panel,
-        L"BUTTON",
-        L"Done",
-        BS_OWNERDRAW | WS_TABSTOP,
-        964,
-        652,
-        108,
-        34,
-        CONTROL_DONE
-    );
+    panel->regenerate = button(panel, L"Regenerate", 24, 652, 103, 34, CONTROL_REGEN);
+    panel->presets_button = button(panel, L"Presets...", 136, 652, 103, 34, CONTROL_PRESETS);
+    panel->done = button(panel, L"Done", 964, 652, 108, 34, CONTROL_DONE);
     RECT client;
     GetClientRect(panel->window, &client);
     layout(panel, client.right, client.bottom);
@@ -1137,29 +1099,14 @@ void panel_close(Panel *panel)
     {
         DestroyWindow(panel->window);
     }
-    if (panel->title_font)
+    HGDIOBJ objects[] = { panel->title_font, panel->font,   panel->background,
+                          panel->surface,    panel->accent, panel->track };
+    for (size_t i = 0; i < ARRAYSIZE(objects); i++)
     {
-        DeleteObject(panel->title_font);
-    }
-    if (panel->font)
-    {
-        DeleteObject(panel->font);
-    }
-    if (panel->background)
-    {
-        DeleteObject(panel->background);
-    }
-    if (panel->surface)
-    {
-        DeleteObject(panel->surface);
-    }
-    if (panel->accent)
-    {
-        DeleteObject(panel->accent);
-    }
-    if (panel->track)
-    {
-        DeleteObject(panel->track);
+        if (objects[i])
+        {
+            DeleteObject(objects[i]);
+        }
     }
     ZeroMemory(panel, sizeof *panel);
 }

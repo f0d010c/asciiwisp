@@ -28,6 +28,24 @@ typedef struct
     WCHAR path[MAX_PATH];
 } Settings;
 
+typedef struct
+{
+    int width;
+    int height;
+    const WCHAR *label;
+} DensityPreset;
+
+enum
+{
+    SETTINGS_DENSITY_COUNT = 3,
+    SETTINGS_FPS_COUNT = 4
+};
+
+extern const DensityPreset settings_densities[SETTINGS_DENSITY_COUNT];
+extern const int settings_frame_rates[SETTINGS_FPS_COUNT];
+int settings_density_index(const Settings *settings);
+void settings_select_density(Settings *settings, int index);
+
 void settings_load(Settings *settings);
 bool settings_save(const Settings *settings);
 bool settings_save_preset(const Settings *settings, const WCHAR *path);

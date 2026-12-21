@@ -1,0 +1,11 @@
+    vec2 resolution;
+    vec2 cell;
+    float clockTime;
+    float wind;
+    float glow;
+    float brightness;
+    vec2 mousePos;
+    float mouseStrength;
+    float seasonMix;
+    vec3 seasonTint;
+    float padding;

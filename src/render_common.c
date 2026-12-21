@@ -1,4 +1,5 @@
 #include "render_common.h"
+#include "renderer.h"
 #include <windows.h>
 #include <math.h>
 #include <stdlib.h>
@@ -155,4 +156,41 @@ void renderer_clear_color(float color[4], int scene)
     }
     memcpy(color, colors[scene], 3 * sizeof(float));
     color[3] = 1;
+}
+
+// Keep the previous CPU scene until the new one has been generated and uploaded.
+bool renderer_rebuild_scene(
+    Renderer *renderer,
+    Scene *scene,
+    int width,
+    int height,
+    int cell_width,
+    int cell_height,
+    const Settings *settings,
+    float clock
+)
+{
+    Scene next;
+    if (!scene_create(
+            &next,
+            width,
+            height,
+            cell_width,
+            cell_height,
+            settings->seed,
+            settings->theme,
+            settings->scene
+        ))
+    {
+        return false;
+    }
+    if (!renderer_upload(renderer, &next))
+    {
+        scene_destroy(&next);
+        return false;
+    }
+    next.clock = clock;
+    scene_destroy(scene);
+    *scene = next;
+    return true;
 }

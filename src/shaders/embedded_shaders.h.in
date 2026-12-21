@@ -1,0 +1,11 @@
+#ifndef EMBEDDED_SHADERS_H
+#define EMBEDDED_SHADERS_H
+
+#ifdef ASCIIWISP_D3D11
+static const char shader_source[] = @D3D_SHADER@;
+#else
+static const char vertex_shader[] = @OPENGL_VERTEX@;
+static const char fragment_shader[] = @OPENGL_FRAGMENT@;
+#endif
+
+#endif
