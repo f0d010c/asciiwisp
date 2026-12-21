@@ -20,6 +20,7 @@
 
 #define TRAY_MESSAGE (WM_APP+10)
 #define OPEN_SETTINGS_MESSAGE (WM_APP+11)
+#define EXIT_WALLPAPER_HOTKEY 1
 #define ID_PAUSE 100
 #define ID_FOREST 101
 #define ID_COSMOS 102
@@ -59,6 +60,7 @@ typedef struct {
     bool tray_added,panel_requested,panel_rebuild,settings_dirty,capture,capture_written,redraw_requested,panel_redraw;
     double panel_next,panel_last,settings_changed;
     double resize_time;
+    bool emergency_hotkey;
     int width,height;
     double fps;
     int profile_seconds;
@@ -140,7 +142,7 @@ static void popup_menu(Application *a){
     AppendMenuW(menu,MF_SEPARATOR,0,NULL);
     AppendMenuW(menu,MF_STRING|(settings_startup_enabled()?MF_CHECKED:0),ID_STARTUP,L"Start with Windows");
     AppendMenuW(menu,MF_STRING,ID_RELOAD,L"Reload settings.ini");
-    AppendMenuW(menu,MF_STRING,ID_QUIT,L"Exit wallpaper");
+    AppendMenuW(menu,MF_STRING,ID_QUIT,a->emergency_hotkey?L"Exit wallpaper (Ctrl+Alt+Shift+G)":L"Exit wallpaper");
     POINT point;GetCursorPos(&point);SetForegroundWindow(a->controller);
     UINT chosen=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_RIGHTBUTTON,point.x,point.y,0,a->controller,NULL);
     DestroyMenu(menu);PostMessageW(a->controller,WM_NULL,0,0);
@@ -156,6 +158,9 @@ static LRESULT CALLBACK controller_proc(HWND window,UINT message,WPARAM wp,LPARA
         else if((UINT)lp==WM_LBUTTONUP)a->panel_requested=true;
         return 0;
     case OPEN_SETTINGS_MESSAGE:a->panel_requested=true;return 0;
+    case WM_HOTKEY:
+        if(wp==EXIT_WALLPAPER_HOTKEY){a->running=false;return 0;}
+        break;
     case WM_POWERBROADCAST:
         if(wp==PBT_POWERSETTINGCHANGE){
             const POWERBROADCAST_SETTING *p=(const POWERBROADCAST_SETTING *)lp;
@@ -182,7 +187,12 @@ static bool create_controller(Application *a,HINSTANCE instance){
     a->taskbar_created=RegisterWindowMessageW(L"TaskbarCreated");
     WTSRegisterSessionNotification(a->controller,NOTIFY_FOR_THIS_SESSION);
     a->power_notification=RegisterPowerSettingNotification(a->controller,&console_display_state,DEVICE_NOTIFY_WINDOW_HANDLE);
-    if(!a->preview)tray_add(a);
+    if(!a->preview){
+        tray_add(a);
+        a->emergency_hotkey=RegisterHotKey(a->controller,EXIT_WALLPAPER_HOTKEY,
+            MOD_CONTROL|MOD_ALT|MOD_SHIFT|MOD_NOREPEAT,'G')!=0;
+        log_message(a->emergency_hotkey?"Emergency exit: Ctrl+Alt+Shift+G.":"Emergency hotkey could not be registered.");
+    }
     return true;
 }
 static void resize_callback(GLFWwindow *window,int w,int h){
@@ -389,13 +399,20 @@ static int run(Application *a,HINSTANCE instance){
     double begin=glfwGetTime(),last_frame=begin,next_frame=begin,last_check=-1,last_report=begin;
     uint64_t start_cpu=cpu_time();size_t all_frames=0,report_frames=0;
     DesktopVisibility visibility=DESKTOP_VISIBLE;
+    bool attachment_safe=true;
     int previous_target=-1;bool previous_static_visible=false,last_static=a->settings.static_mode;
     while(a->running&&!glfwWindowShouldClose(a->window)){
         glfwPollEvents();double now=glfwGetTime();
+        if(!a->running)break;
         tick_panel(a,now);
         if(a->profile_seconds>0&&now-begin>=(double)a->profile_seconds)break;
         if(now-last_check>=.25||last_check<0){
-            visibility=desktop_maintain(&a->desktop,native)?desktop_visibility(&a->desktop,native):DESKTOP_HIDDEN;last_check=now;
+            bool safe=desktop_maintain(&a->desktop,native);
+            if(safe!=attachment_safe){
+                log_message(safe?"Desktop attachment safe; wallpaper restored.":"Unsafe desktop attachment; wallpaper hidden.");
+                attachment_safe=safe;
+            }
+            visibility=safe?desktop_visibility(&a->desktop,native):DESKTOP_HIDDEN;last_check=now;
         }
         bool blocked=a->locked||!a->display_on||(!a->preview&&desktop_idle(a->settings.idle_seconds))||
             visibility==DESKTOP_HIDDEN||(a->preview&&glfwGetWindowAttrib(a->window,GLFW_ICONIFIED));
@@ -447,11 +464,13 @@ static int run(Application *a,HINSTANCE instance){
             else {WCHAR status[64];swprintf(status,64,L"%.0f FPS",a->fps);tray_tip(a,status);}
         }
     }
+    if(a->desktop.attached)desktop_hide(&a->desktop,native);
     report_stats(a,glfwGetTime()-begin,start_cpu,all_frames);
     if(a->panel.window)close_panel_preview(a);
     if(a->settings_dirty)settings_save(&a->settings);
     if(timer)CloseHandle(timer);
     if(a->tray_added)Shell_NotifyIconW(NIM_DELETE,&a->icon);
+    if(a->emergency_hotkey)UnregisterHotKey(a->controller,EXIT_WALLPAPER_HOTKEY);
     if(a->power_notification)UnregisterPowerSettingNotification(a->power_notification);
     WTSUnRegisterSessionNotification(a->controller);DestroyWindow(a->controller);
     scene_destroy(&a->scene);renderer_destroy(&a->renderer);
