@@ -10,8 +10,7 @@ static BOOL CALLBACK find_worker(HWND window,LPARAM data){
     }
     return TRUE;
 }
-static HWND get_wallpaper_worker(void){
-    HWND progman=FindWindowW(L"Progman",NULL);if(!progman)return NULL;
+static HWND get_wallpaper_worker(HWND progman){
     DWORD_PTR result=0;
     SendMessageTimeoutW(progman,0x052C,0xD,1,SMTO_NORMAL,1000,&result);
     SendMessageTimeoutW(progman,0x052C,0,0,SMTO_NORMAL,1000,&result);
@@ -20,23 +19,55 @@ static HWND get_wallpaper_worker(void){
     worker=NULL;EnumWindows(find_worker,(LPARAM)&worker);
     return worker;
 }
+static bool position_raised(HWND parent,HWND worker,HWND window){
+    HWND icons=FindWindowExW(parent,NULL,L"SHELLDLL_DefView",NULL);
+    if(!icons)return false;
+    UINT flags=SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE;
+    if(GetWindow(window,GW_HWNDPREV)!=icons&&!SetWindowPos(window,icons,0,0,0,0,flags))return false;
+    for(HWND sibling=GetWindow(window,GW_HWNDNEXT);sibling;sibling=GetWindow(sibling,GW_HWNDNEXT)){
+        if(sibling==worker)return true;
+    }
+    return SetWindowPos(worker,window,0,0,0,0,flags)!=0;
+}
 bool desktop_attach(Desktop *d,HWND window){
-    HWND worker=get_wallpaper_worker();if(!worker)return false;
+    HWND progman=FindWindowW(L"Progman",NULL);if(!progman)return false;
+    HWND worker=get_wallpaper_worker(progman);if(!worker)return false;
+    bool raised=GetParent(worker)==progman&&
+        (GetWindowLongPtrW(progman,GWL_EXSTYLE)&WS_EX_NOREDIRECTIONBITMAP)&&
+        FindWindowExW(progman,NULL,L"SHELLDLL_DefView",NULL);
+    HWND parent=raised?progman:worker;
     MONITORINFO m={sizeof m};if(!GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTOPRIMARY),&m))return false;
     d->monitor=m.rcMonitor;
     LONG_PTR style=GetWindowLongPtrW(window,GWL_STYLE);
     SetWindowLongPtrW(window,GWL_STYLE,(style&~(WS_POPUP|WS_CAPTION|WS_THICKFRAME|WS_SYSMENU))|WS_CHILD|WS_CLIPSIBLINGS);
     LONG_PTR ex=GetWindowLongPtrW(window,GWL_EXSTYLE);
-    SetWindowLongPtrW(window,GWL_EXSTYLE,(ex&~WS_EX_APPWINDOW)|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_TRANSPARENT);
-    SetLastError(0);HWND previous=SetParent(window,worker);
+    SetWindowLongPtrW(window,GWL_EXSTYLE,(ex&~WS_EX_APPWINDOW)|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_TRANSPARENT|(raised?WS_EX_LAYERED:0));
+    SetLastError(0);HWND previous=SetParent(window,parent);
     if(!previous&&GetLastError()!=0){
         SetWindowLongPtrW(window,GWL_STYLE,style);SetWindowLongPtrW(window,GWL_EXSTYLE,ex);return false;
     }
-    POINT top={m.rcMonitor.left,m.rcMonitor.top};MapWindowPoints(HWND_DESKTOP,worker,&top,1);
-    SetWindowPos(window,HWND_BOTTOM,top.x,top.y,m.rcMonitor.right-m.rcMonitor.left,
-                 m.rcMonitor.bottom-m.rcMonitor.top,SWP_NOACTIVATE|SWP_SHOWWINDOW|SWP_FRAMECHANGED);
-    d->worker=worker;d->attached=true;
-    return GetParent(window)==worker;
+    POINT top={m.rcMonitor.left,m.rcMonitor.top};MapWindowPoints(HWND_DESKTOP,parent,&top,1);
+    bool positioned=(!raised||SetLayeredWindowAttributes(window,0,255,LWA_ALPHA))&&
+        SetWindowPos(window,raised?FindWindowExW(parent,NULL,L"SHELLDLL_DefView",NULL):HWND_BOTTOM,
+            top.x,top.y,m.rcMonitor.right-m.rcMonitor.left,m.rcMonitor.bottom-m.rcMonitor.top,
+            SWP_NOACTIVATE|SWP_SHOWWINDOW|SWP_FRAMECHANGED)&&
+        (!raised||position_raised(parent,worker,window));
+    if(!positioned||GetParent(window)!=parent){
+        ShowWindow(window,SW_HIDE);SetParent(window,previous);
+        SetWindowLongPtrW(window,GWL_STYLE,style);SetWindowLongPtrW(window,GWL_EXSTYLE,ex);
+        return false;
+    }
+    d->worker=worker;d->parent=parent;d->attached=true;d->raised=raised;
+    return true;
+}
+bool desktop_maintain(Desktop *d,HWND window){
+    if(!d->attached)return true;
+    if(!IsWindow(d->parent)||GetParent(window)!=d->parent)return false;
+    if(!d->raised)return IsWindow(d->worker)!=0;
+    HWND worker=FindWindowExW(d->parent,NULL,L"WorkerW",NULL);
+    if(!worker)return false;
+    d->worker=worker;
+    return position_raised(d->parent,worker,window);
 }
 void desktop_detach(Desktop *d,HWND window){
     if(!d->attached)return;
@@ -44,7 +75,7 @@ void desktop_detach(Desktop *d,HWND window){
     SetParent(window,NULL);
     SetWindowLongPtrW(window,GWL_STYLE,WS_OVERLAPPEDWINDOW);
     SetWindowLongPtrW(window,GWL_EXSTYLE,WS_EX_APPWINDOW);
-    d->attached=false;d->worker=NULL;
+    d->attached=false;d->worker=NULL;d->parent=NULL;d->raised=false;
 }
 typedef struct { HWND own; RECT monitor; HRGN remaining; bool overlapped; } VisibilityQuery;
 static BOOL CALLBACK subtract_window(HWND window,LPARAM data){

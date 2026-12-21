@@ -373,7 +373,7 @@ static int run(Application *a,HINSTANCE instance){
             log_message("Desktop attachment unavailable; opening fallback preview.");
             a->preview=true;glfwSetWindowAttrib(a->window,GLFW_DECORATED,GLFW_TRUE);glfwSetWindowSize(a->window,1280,800);
             glfwSetWindowPos(a->window,100,100);
-        }else log_message("Attached to the Explorer wallpaper layer.");
+        }else log_message(a->desktop.raised?"Attached to the raised Explorer wallpaper layer.":"Attached to the Explorer wallpaper layer.");
     }
     if(!renderer_create(&a->renderer,a->log)||!rebuild_scene(a)||!create_controller(a,instance)){
         log_message("Renderer or controller initialization failed.");
@@ -395,7 +395,7 @@ static int run(Application *a,HINSTANCE instance){
         tick_panel(a,now);
         if(a->profile_seconds>0&&now-begin>=(double)a->profile_seconds)break;
         if(now-last_check>=.25||last_check<0){
-            visibility=desktop_visibility(&a->desktop,native);last_check=now;
+            visibility=desktop_maintain(&a->desktop,native)?desktop_visibility(&a->desktop,native):DESKTOP_HIDDEN;last_check=now;
         }
         bool blocked=a->locked||!a->display_on||(!a->preview&&desktop_idle(a->settings.idle_seconds))||
             visibility==DESKTOP_HIDDEN||(a->preview&&glfwGetWindowAttrib(a->window,GLFW_ICONIFIED));
