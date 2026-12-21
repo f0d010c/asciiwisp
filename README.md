@@ -3,10 +3,12 @@
   <h1>AsciiWisp</h1>
   <p><strong>A living desktop, drawn one character at a time.</strong></p>
   <p>A native procedural ASCII wallpaper engine for Windows.</p>
+  <p><a href="https://github.com/f0d010c/asciiwisp/releases/latest"><strong>Download for Windows</strong></a></p>
   <p>
     <img src="assets/readme/c17.svg" alt="C17" height="28">
     <img src="assets/readme/opengl.svg" alt="OpenGL 3.3" height="28">
     <img src="assets/readme/glsl.svg" alt="GLSL" height="28">
+    <img src="assets/readme/d3d11.svg" alt="Direct3D 11" height="28">
     <img src="assets/readme/win32.svg" alt="Win32" height="28">
   </p>
   <p>
@@ -82,7 +84,17 @@ Every scene can be regenerated with a new seed. Saved seeds let you return to yo
 
 ## Getting started
 
-### Prerequisites
+### Download
+
+Download the Windows x64 setup executable from the [latest release](https://github.com/f0d010c/asciiwisp/releases/latest) and run it. The installer includes both renderers, adds a Start menu shortcut and installs AsciiWisp for your Windows account. Administrator privileges and a separate Visual C++ runtime installation are unnecessary.
+
+A portable ZIP is also available. Extract the entire archive to a writable folder and run `AsciiWisp.exe`. Keep `AsciiWispD3D11.exe` in the same folder to enable renderer switching.
+
+Windows 10 or 11 and an OpenGL 3.3 or Direct3D 11-compatible graphics driver are required. If the wallpaper flickers with OpenGL, select Direct3D 11 in Settings.
+
+Release executables are unsigned, so Windows SmartScreen may show a prompt. To uninstall the installed version, use Windows Settings > Apps. Local settings, seed history and presets are retained.
+
+### Prerequisites for building from source
 
 | Requirement | Purpose |
 | --- | --- |
@@ -201,10 +213,10 @@ Static mode nearly eliminates ongoing CPU and GPU work by retaining the scene an
 ### Rendering strategy
 
 - Instanced drawing of characters using a GDI-generated glyph texture atlas.
-- Static scene data uploaded when generating a scene, with animation performed by GLSL.
+- Static scene data uploaded when generating a scene, with animation performed by GLSL or HLSL shaders.
 - A small streaming buffer for dynamic forest particles.
 - Frame timing based on elapsed time and waitable timers.
-- Optional live settings preview with its own OpenGL context, released when disabled.
+- Optional live settings preview with its own graphics resources, released when disabled.
 
 ## Architecture
 
@@ -218,9 +230,11 @@ flowchart TD
     T --> U["Simulation & particles"]
     G --> R["ASCII renderer"]
     U --> R
-    R --> GL["OpenGL · GLSL · GPU"]
+    R --> GL["OpenGL 3.3 · GLSL"]
+    R --> DX["Direct3D 11 · HLSL"]
     D --> T
     GL --> W["Windows desktop"]
+    DX --> W
 ~~~
 
 | Module | Responsibility |
@@ -228,19 +242,30 @@ flowchart TD
 | [main.c](src/main.c) | Application lifecycle, tray commands, frame scheduling and profiling |
 | [scene.c](src/scene.c) | Forest and sakura generation, leaf and petal simulation, shared scene utilities |
 | [environments.c](src/environments.c) | The six additional procedural environments |
-| [renderer.c](src/renderer.c) | ASCII atlas generation, instanced rendering, shaders and GPU resource lifetime |
+| [render_common.c](src/render_common.c) | Shared glyph atlas and rendering parameters |
+| [renderer.c](src/renderer.c) | OpenGL instanced rendering, GLSL shaders and GPU resource lifetime |
+| [renderer_d3d11.c](src/renderer_d3d11.c) | Direct3D 11 instanced rendering, HLSL shaders and GPU resource lifetime |
+| [renderer_backend.c](src/renderer_backend.c) | Renderer selection, persistence and executable paths |
 | [desktop.c](src/desktop.c) | Explorer attachment, visibility detection and idle checks |
 | [settings.c](src/settings.c) | Configuration, seed history and portable presets |
 | [panel.c](src/panel.c) | Native dark settings interface |
 
 ### Technology
 
-C17 handles engine logic, memory and simulation. OpenGL 3.3 and GLSL provide rendering and visual effects. GLFW creates the window and context, GLAD loads OpenGL functions, and Win32 integrates with Explorer and the operating system. GDI creates the glyph atlas.
+C17 handles engine logic, memory and simulation. OpenGL 3.3 with GLSL and Direct3D 11 with HLSL are alternative rendering backends. GLFW creates windows and the OpenGL context, GLAD loads OpenGL functions, and Win32 integrates with Explorer and the operating system. GDI creates the glyph atlas.
 
 ## Development status
 
 AsciiWisp currently supports eight procedural environments, desktop integration, live settings, presets, static mode and adaptive rendering. All eight scene generators have been rendered and inspected. Static mode has been verified to resume at the exact same simulation timestamp. Preset loading has been tested with valid and invalid files.
 
-The current implementation targets the primary monitor. Explorer attachment depends on Windows shell behavior, and a standard preview window is available if desktop attachment fails. Performance on laptops and integrated graphics still needs hardware testing.
+The current implementation targets the primary monitor. Explorer attachment depends on Windows shell behavior, and a standard preview window is available if desktop attachment fails. Both renderers have been tested on Windows, including an AMD laptop. Performance across different hardware remains an area for further testing.
 
 Future work includes additional environments, broader display support and ongoing CPU, GPU and memory optimization.
+
+## License
+
+AsciiWisp is available under the [MIT license](LICENSE). See [third-party notices](licenses/README.md) for bundled dependencies.
+
+## Building the Windows installer
+
+After building the Release configuration using the commands above, compile `installer/AsciiWisp.iss` with Inno Setup 6.7.3 or later. The setup executable is generated in `build/dist/`.
