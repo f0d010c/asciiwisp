@@ -270,15 +270,43 @@ bool desktop_maintain(Desktop *desktop, HWND window)
                 IsWindowVisible(desktop->parent);
     if (safe && desktop->raised)
     {
-        // Explorer can reorder these windows. Check their order without moving them.
         desktop->worker = FindWindowExW(desktop->parent, NULL, L"WorkerW", NULL);
-        safe = desktop->worker && GetParent(desktop->host) == desktop->parent &&
-               raised_order_valid(desktop->parent, desktop->worker, surface);
+        safe = desktop->worker && GetParent(desktop->host) == desktop->parent;
     }
 
     if (safe)
     {
         safe = IsWindow(desktop->worker) && !desktop_occludes_foreground(desktop->parent);
+    }
+
+    if (safe && desktop->raised && !raised_order_valid(desktop->parent, desktop->worker, surface))
+    {
+        // Explorer sometimes moves the wallpaper layer above our host. Wait for the order to
+        // settle, then reinsert only our hidden host behind the icons.
+        ULONGLONG now = GetTickCount64();
+        if (!desktop->repair_after)
+        {
+            desktop->repair_after = now + 500;
+        }
+        safe = false;
+        if (now >= desktop->repair_after)
+        {
+            desktop->repair_after = now + 1000;
+            HWND icons = FindWindowExW(desktop->parent, NULL, L"SHELLDLL_DefView", NULL);
+            if (icons)
+            {
+                safe = SetWindowPos(surface, icons, 0, 0, 0, 0,
+                                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER |
+                                        SWP_HIDEWINDOW) &&
+                       GetParent(window) == render_parent &&
+                       raised_order_valid(desktop->parent, desktop->worker, surface) &&
+                       !desktop_occludes_foreground(desktop->parent);
+            }
+        }
+    }
+    else
+    {
+        desktop->repair_after = 0;
     }
 
     bool shown = (GetWindowLongPtrW(surface, GWL_STYLE) & WS_VISIBLE) != 0;

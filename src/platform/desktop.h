@@ -16,6 +16,7 @@ typedef struct
     HWND parent;
     HWND host;
     RECT monitor;
+    ULONGLONG repair_after;
     bool attached;
     bool raised;
 } Desktop;
