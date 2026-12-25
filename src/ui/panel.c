@@ -32,6 +32,33 @@ static const WCHAR *labels[] = { L"Wind strength", L"Glyph glow", L"Brightness",
 static const int partial_values[] = { 15, 30, 60, 90 };
 static const int season_values[] = { 5, 20, 60 };
 
+static LRESULT CALLBACK keyboard_proc(HWND window, UINT message, WPARAM wp, LPARAM lp,
+                                      UINT_PTR id, DWORD_PTR data)
+{
+    Panel *panel = (Panel *)data;
+    if (message == WM_KEYDOWN && wp == VK_TAB)
+    {
+        WCHAR class_name[24];
+        GetClassNameW(window, class_name, ARRAYSIZE(class_name));
+        if (!_wcsicmp(class_name, L"ComboBox") && SendMessageW(window, CB_GETDROPPEDSTATE, 0, 0))
+        {
+            SendMessageW(window, CB_SHOWDROPDOWN, FALSE, 0);
+        }
+        bool reverse = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        HWND next = GetNextDlgTabItem(panel->window, window, reverse);
+        if (next)
+        {
+            SetFocus(next);
+        }
+        return 0;
+    }
+    if (message == WM_NCDESTROY)
+    {
+        RemoveWindowSubclass(window, keyboard_proc, id);
+    }
+    return DefSubclassProc(window, message, wp, lp);
+}
+
 static HWND make_control(Panel *panel, const WCHAR *cls, const WCHAR *name, DWORD style, int x,
                          int y, int w, int h, int id)
 {
@@ -45,6 +72,10 @@ static HWND make_control(Panel *panel, const WCHAR *cls, const WCHAR *name, DWOR
     if (control)
     {
         SetWindowTheme(control, L"DarkMode_Explorer", NULL);
+        if (style & WS_TABSTOP)
+        {
+            SetWindowSubclass(control, keyboard_proc, 4, (DWORD_PTR)panel);
+        }
     }
     return control;
 }
@@ -59,7 +90,8 @@ static void paint_combo(HWND window, Panel *panel, HDC dc)
     RECT rect;
     GetClientRect(window, &rect);
     FillRect(dc, &rect, panel->surface);
-    HBRUSH border = GetFocus() == window ? panel->accent : panel->track;
+    bool open = SendMessageW(window, CB_GETDROPPEDSTATE, 0, 0) != 0;
+    HBRUSH border = open || GetFocus() == window ? panel->accent : panel->track;
     FrameRect(dc, &rect, border);
     WCHAR value[128] = { 0 };
     int index = (int)SendMessageW(window, CB_GETCURSEL, 0, 0);
@@ -77,9 +109,10 @@ static void paint_combo(HWND window, Panel *panel, HDC dc)
     int x = rect.right - 15, y = (rect.top + rect.bottom) / 2;
     HPEN pen = CreatePen(PS_SOLID, 2, RGB(201, 205, 214));
     HGDIOBJ old = SelectObject(dc, pen);
-    MoveToEx(dc, x - 4, y - 2, NULL);
-    LineTo(dc, x, y + 2);
-    LineTo(dc, x + 5, y - 2);
+    int direction = open ? -1 : 1;
+    MoveToEx(dc, x - 4, y - 2 * direction, NULL);
+    LineTo(dc, x, y + 2 * direction);
+    LineTo(dc, x + 5, y - 2 * direction);
     SelectObject(dc, old);
     DeleteObject(pen);
 }
@@ -144,7 +177,7 @@ static LRESULT CALLBACK checkbox_proc(HWND window, UINT message, WPARAM wp, LPAR
         DrawTextW(dc, text, -1, &rect, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         if (GetFocus() == window)
         {
-            DrawFocusRect(dc, &rect);
+            FrameRect(dc, &rect, panel->accent);
         }
         EndPaint(window, &paint);
         return 0;
@@ -178,7 +211,12 @@ static HWND combo(Panel *panel, int x, int y, int w, int id, const WCHAR **items
                           ~(WS_EX_CLIENTEDGE | WS_EX_STATICEDGE));
     SetWindowPos(result, NULL, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    SendMessageW(result, CB_SETITEMHEIGHT, (WPARAM)-1, 26);
+    SendMessageW(result, CB_SETITEMHEIGHT, (WPARAM)-1, 24);
+    COMBOBOXINFO info = { sizeof info };
+    if (GetComboBoxInfo(result, &info))
+    {
+        SetWindowTheme(info.hwndList, L"DarkMode_Explorer", NULL);
+    }
     SetWindowSubclass(result, combo_proc, 1, (DWORD_PTR)panel);
     return result;
 }
@@ -338,17 +376,30 @@ static RECT window_bounds(int width, int height)
     return rect;
 }
 
+static void place_dropdown(HWND combo, int x, int y, int width)
+{
+    int count = (int)SendMessageW(combo, CB_GETCOUNT, 0, 0);
+    int row = (int)SendMessageW(combo, CB_GETITEMHEIGHT, 0, 0);
+    int visible = min_int(12, max_int(1, count));
+    RECT field;
+    GetWindowRect(combo, &field);
+    int height = field.bottom - field.top;
+    // Windows chooses the side with room for the list when the field is near a screen edge.
+    MoveWindow(combo, x, y, width, height + row * visible + 4, TRUE);
+    SendMessageW(combo, CB_SETDROPPEDWIDTH, width, 0);
+}
+
 static void move_combo(HWND label, HWND combo, int x, int y, int width)
 {
     MoveWindow(label, x, y, width, 24, TRUE);
-    MoveWindow(combo, x, y + 24, width, 200, TRUE);
+    place_dropdown(combo, x, y + 24, width);
 }
 
 static void move_inline_combo(HWND label, HWND combo, int x, int y, int width)
 {
     int half = (width - PANEL_GAP) / 2;
     MoveWindow(label, x, y + 3, half, 25, TRUE);
-    MoveWindow(combo, x + half + PANEL_GAP, y, width - half - PANEL_GAP, 210, TRUE);
+    place_dropdown(combo, x + half + PANEL_GAP, y, width - half - PANEL_GAP);
 }
 
 static int panel_layout_id(int scene)
@@ -400,7 +451,7 @@ static void layout(Panel *panel, int width, int height)
     int half = (form_width - PANEL_GAP) / 2;
     int second = x + half + PANEL_GAP;
     int min_height = minimum_height(panel_layout_id(panel->settings->scene));
-    int gap = min_int(14, max_int(0, (height - min_height) / (forest ? 12 : 9)));
+    int gap = min_int(14, 2 + max_int(0, (height - min_height) / (forest ? 12 : 9)));
     bool custom = panel->settings->scene == SCENE_DESIGN;
     HWND animated[] = { panel->density_label, panel->density_combo, panel->fps_label,
                         panel->fps_combo, panel->partial_label, panel->partial_combo,
@@ -428,7 +479,10 @@ static void layout(Panel *panel, int width, int height)
 
     int y = 68;
     move_combo(panel->scene_label, panel->scene_combo, x, y, form_width - 114);
-    MoveWindow(panel->library, right - 104, y + 24, 104, 30, TRUE);
+    RECT scene_field;
+    GetWindowRect(panel->scene_combo, &scene_field);
+    MoveWindow(panel->library, right - 104, y + 24, 104,
+               scene_field.bottom - scene_field.top, TRUE);
     y += 54 + gap;
     if (forest)
     {
@@ -451,7 +505,7 @@ static void layout(Panel *panel, int width, int height)
         {
             MoveWindow(panel->slider_label[i], x, y, form_width - 80, 24, TRUE);
             MoveWindow(panel->value[i], right - 70, y, 70, 24, TRUE);
-            MoveWindow(panel->slider[i], x - 8, y + 22, form_width + 16, 29, TRUE);
+            MoveWindow(panel->slider[i], x - 8, y + 24, form_width + 16, 27, TRUE);
             y += 51 + gap;
         }
         if (forest)
@@ -736,8 +790,15 @@ static void draw_control(Panel *panel, const DRAWITEMSTRUCT *item)
             return;
         }
         SendMessageW(item->hwndItem, CB_GETLBTEXT, item->itemID, (LPARAM)text);
-        rect.left += 8;
-        rect.right -= 6;
+        if (selected)
+        {
+            SetTextColor(dc, RGB(255, 215, 136));
+            RECT marker = rect;
+            marker.right = marker.left + 3;
+            FillRect(dc, &marker, panel->accent);
+        }
+        rect.left += 10;
+        rect.right -= 8;
         DrawTextW(dc, text, -1, &rect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
     else if (item->CtlType == ODT_BUTTON)
@@ -752,8 +813,8 @@ static void draw_control(Panel *panel, const DRAWITEMSTRUCT *item)
     if (item->itemState & ODS_FOCUS)
     {
         RECT focus = item->rcItem;
-        InflateRect(&focus, -2, -2);
-        DrawFocusRect(dc, &focus);
+        InflateRect(&focus, -1, -1);
+        FrameRect(dc, &focus, done ? panel->background : panel->accent);
     }
 }
 
@@ -790,7 +851,7 @@ static LRESULT CALLBACK slider_proc(HWND window, UINT message, WPARAM wp, LPARAM
         {
             RECT focus = rect;
             InflateRect(&focus, -1, -1);
-            FrameRect(dc, &focus, panel->track);
+            FrameRect(dc, &focus, panel->accent);
         }
         EndPaint(window, &paint);
         return 0;
@@ -961,6 +1022,11 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
         case WM_COMMAND:
         {
             int id = LOWORD(wp), notification = HIWORD(wp);
+            if (notification == CBN_DROPDOWN || notification == CBN_CLOSEUP)
+            {
+                InvalidateRect((HWND)lp, NULL, FALSE);
+                return 0;
+            }
             if (notification == CBN_SELCHANGE)
             {
                 change_combo(panel, id, (HWND)lp);

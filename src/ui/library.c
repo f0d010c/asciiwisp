@@ -266,6 +266,7 @@ static HWND control(Library *library, const WCHAR *type, const WCHAR *label, DWO
     HWND child = CreateWindowExW(0, type, label, WS_CHILD | WS_VISIBLE | style, x, y, width, height,
                                  library->dialog, (HMENU)(INT_PTR)id, NULL, NULL);
     SendMessageW(child, WM_SETFONT, (WPARAM)library->panel->font, TRUE);
+    SetWindowTheme(child, L"DarkMode_Explorer", NULL);
     return child;
 }
 
@@ -286,6 +287,8 @@ static void create_controls(Library *library)
     control(library, L"STATIC", L"Name", 0, 246, 16, 100, 26, 0);
     control(library, L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, 246, 46, 494, 30, NAME);
     SendDlgItemMessageW(dialog, NAME, EM_SETLIMITTEXT, 94, 0);
+    SendDlgItemMessageW(dialog, NAME, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
+                        MAKELPARAM(8, 8));
     control(library, L"STATIC", L"ASCII drawing", 0, 246, 89, 400, 26, ART_LABEL);
     HWND editor = control(library, L"EDIT", L"",
                           WS_TABSTOP | WS_HSCROLL | WS_VSCROLL | ES_MULTILINE | ES_AUTOHSCROLL |
@@ -294,7 +297,7 @@ static void create_controls(Library *library)
     library->mono = CreateFontW(-17, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                                 OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                                 FIXED_PITCH | FF_MODERN, L"Consolas");
-    SetWindowTheme(editor, L"DarkMode_Explorer", NULL);
+    SendMessageW(editor, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(8, 8));
     SendMessageW(editor, WM_SETFONT, (WPARAM)library->mono, TRUE);
     control(library, L"STATIC", L"", SS_OWNERDRAW, 246, 120, 494, 226, PHOTO);
     SendMessageW(editor, EM_SETLIMITTEXT, 32768, 0);
@@ -392,7 +395,9 @@ static INT_PTR CALLBACK library_proc(HWND dialog, UINT message, WPARAM wp, LPARA
         DrawTextW(item->hDC, title, -1, &item->rcItem, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         if (item->itemState & ODS_FOCUS)
         {
-            DrawFocusRect(item->hDC, &item->rcItem);
+            RECT focus = item->rcItem;
+            InflateRect(&focus, -1, -1);
+            FrameRect(item->hDC, &focus, primary ? panel->background : panel->accent);
         }
         return TRUE;
     }
