@@ -1,4 +1,5 @@
 #include "render_common.h"
+#include "scene/design.h"
 #include "renderer.h"
 #include <windows.h>
 #include <math.h>
@@ -135,7 +136,8 @@ void renderer_clear_color(float color[4], int scene)
                                            { .006f, .015f, .024f },  { .009f, .010f, .018f },
                                            { .008f, .009f, .021f },  { .018f, .008f, .010f },
                                            { .005f, .012f, .021f },  { .018f, .008f, .017f },
-                                           { .003f, .003f, .005f } };
+                                           { .003f, .003f, .005f },
+                                           { .008f, .016f, .035f }, { 0, 0, 0 } };
     if (scene < 0 || scene >= SCENE_COUNT)
     {
         scene = SCENE_FOREST;
@@ -149,9 +151,13 @@ bool renderer_rebuild_scene(Renderer *renderer, Scene *scene, int width, int hei
                             int cell_height, const Settings *settings, float clock)
 {
     Scene next;
-    if (!scene_create(&next, width, height, cell_width, cell_height, settings->seed,
-                      settings->theme, settings->scene))
+    bool created = settings->scene == SCENE_DESIGN
+                       ? design_create(&next, settings, width, height)
+                       : scene_create(&next, width, height, cell_width, cell_height, settings->seed,
+                                      settings->theme, settings->scene);
+    if (!created)
     {
+        scene_destroy(&next);
         return false;
     }
     if (!renderer_upload(renderer, &next))
@@ -159,6 +165,8 @@ bool renderer_rebuild_scene(Renderer *renderer, Scene *scene, int width, int hei
         scene_destroy(&next);
         return false;
     }
+    free(next.image);
+    next.image = NULL;
     next.clock = clock;
     scene_destroy(scene);
     *scene = next;

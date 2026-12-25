@@ -25,6 +25,8 @@ typedef struct
     float mouse;
     uint32_t seed;
     uint32_t scene_seeds[SCENE_COUNT];
+    bool design_fit;
+    WCHAR design[101];
     WCHAR path[MAX_PATH];
 } Settings;
 

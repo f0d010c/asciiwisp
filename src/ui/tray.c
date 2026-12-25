@@ -174,7 +174,7 @@ void tray_show_menu(Application *application)
     AppendMenuW(menu, MF_STRING, ID_PAUSE,
                 application->settings.static_mode ? L"Resume animation" : L"Static wallpaper");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
-    for (int i = 0; i < SCENE_COUNT; i++)
+    for (int i = 0; i < SCENE_DESIGN; i++)
     {
         AppendMenuW(scenes, MF_STRING | (application->settings.scene == i ? MF_CHECKED : 0),
                     ID_SCENE_BASE + i, scene_name(i));
@@ -193,7 +193,10 @@ void tray_show_menu(Application *application)
     {
         DestroyMenu(themes);
     }
-    AppendMenuW(menu, MF_STRING, ID_REGENERATE, L"Regenerate scene");
+    if (application->settings.scene != SCENE_DESIGN)
+    {
+        AppendMenuW(menu, MF_STRING, ID_REGENERATE, L"Regenerate scene");
+    }
     for (int i = 0; i < SETTINGS_FPS_COUNT; i++)
     {
         WCHAR label[24];

@@ -183,6 +183,25 @@ bool renderer_create(Renderer *renderer, GLFWwindow *window, FILE *log)
 bool renderer_upload(Renderer *renderer, const Scene *scene)
 {
     make_current(renderer);
+    GLuint image = 0;
+    if (scene->image)
+    {
+        glGenTextures(1, &image);
+        glBindTexture(GL_TEXTURE_2D, image);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, scene->image_width, scene->image_height,
+                     0, GL_RGBA, GL_UNSIGNED_BYTE, scene->image);
+        if (glGetError() != GL_NO_ERROR)
+        {
+            glDeleteTextures(1, &image);
+            return false;
+        }
+    }
+    glDeleteTextures(1, &renderer->image);
+    renderer->image = image;
     renderer->width = scene->width;
     renderer->height = scene->height;
     renderer->cell_width = scene->cell_width;
@@ -210,7 +229,7 @@ bool renderer_draw(Renderer *renderer, const Scene *scene, const Settings *optio
     renderer_frame_uniforms(&uniforms, scene, options);
     glUseProgram(renderer->program);
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, renderer->atlas);
+    glBindTexture(GL_TEXTURE_2D, renderer->image ? renderer->image : renderer->atlas);
     glBindBuffer(GL_UNIFORM_BUFFER, renderer->uniforms);
     glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof uniforms, &uniforms);
     glBindBufferBase(GL_UNIFORM_BUFFER, 0, renderer->uniforms);
@@ -258,6 +277,7 @@ void renderer_destroy(Renderer *renderer)
     {
         glDeleteProgram(renderer->program);
     }
+    glDeleteTextures(1, &renderer->image);
     if (renderer->atlas)
     {
         glDeleteTextures(1, &renderer->atlas);

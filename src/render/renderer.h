@@ -18,6 +18,7 @@ typedef struct
 #else
     GLuint program;
     GLuint atlas;
+    GLuint image;
     GLuint vao[2];
     GLuint vbo[2];
     GLuint uniforms;

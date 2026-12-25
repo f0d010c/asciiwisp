@@ -179,7 +179,8 @@ void preview_tick(Application *application, double now)
     }
     float delta = (float)fmin(.1, now - application->panel_last);
     application->panel_last = now;
-    if (application->settings.static_mode && !application->panel_redraw &&
+    if ((application->settings.static_mode || application->settings.scene == SCENE_DESIGN) &&
+        !application->panel_redraw &&
         !application->panel_rebuild)
     {
         return;

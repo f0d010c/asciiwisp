@@ -16,6 +16,8 @@ typedef enum
     SCENE_AURORA,
     SCENE_SAKURA,
     SCENE_GINKGO,
+    SCENE_YGGDRASIL,
+    SCENE_DESIGN,
     SCENE_COUNT
 } SceneId;
 
@@ -65,6 +67,9 @@ typedef struct
 
 typedef struct
 {
+    unsigned char *image;
+    int image_width;
+    int image_height;
     Glyph *glyphs;
     Glyph *particle_glyphs;
     Leaf *leaves;

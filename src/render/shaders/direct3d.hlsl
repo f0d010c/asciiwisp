@@ -7,7 +7,7 @@ cbuffer Frame : register(b0)
 #include "frame.glsl"
 };
 
-Texture2D<float2> atlas : register(t0);
+Texture2D<float4> atlas : register(t0);
 SamplerState atlasSampler : register(s0);
 
 struct Input
@@ -57,5 +57,7 @@ Output vertex_main(Input input, uint vertex : SV_VertexID)
 
 float4 pixel_main(Output input) : SV_Target
 {
-    return shadeGlyph(input.uv, atlas.Sample(atlasSampler, input.uv), input.color, input.kind, glow, brightness);
+    float4 sampleColor = atlas.Sample(atlasSampler, input.uv);
+    return input.kind == 22.0 ? sampleColor :
+        shadeGlyph(input.uv, sampleColor.rg, input.color, input.kind, glow, brightness);
 }

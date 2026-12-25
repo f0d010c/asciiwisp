@@ -10,7 +10,7 @@ const wchar_t *scene_name(int id)
                                                        L"Tempest sea",      L"Midnight metropolis",
                                                        L"Veil nebula",      L"Ember caldera",
                                                        L"Polar lights",     L"Sakura bloom",
-                                                       L"Golden ginkgo" };
+                                                       L"Golden ginkgo", L"Yggdrasil", L"Custom design" };
     return names[id >= 0 && id < SCENE_COUNT ? id : SCENE_FOREST];
 }
 
@@ -678,7 +678,15 @@ bool scene_create(Scene *scene, int width, int height, int cell_width, int cell_
     scene->scene_id = scene_id;
     bool tree_scene = scene_id == SCENE_FOREST || scene_id == SCENE_SAKURA ||
                       scene_id == SCENE_GINKGO;
-    bool generated = tree_scene ? make_forest(scene, seed) : environment_create(scene, seed);
+    bool generated;
+    if (scene_id == SCENE_YGGDRASIL)
+    {
+        generated = make_yggdrasil(scene, seed);
+    }
+    else
+    {
+        generated = tree_scene ? make_forest(scene, seed) : environment_create(scene, seed);
+    }
     if (!generated)
     {
         scene_destroy(scene);
@@ -801,6 +809,7 @@ void scene_update(Scene *scene, float delta, float wind)
 
 void scene_destroy(Scene *scene)
 {
+    free(scene->image);
     free(scene->glyphs);
     free(scene->particle_glyphs);
     free(scene->leaves);

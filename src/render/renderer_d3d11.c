@@ -27,6 +27,7 @@ typedef struct D3DRendererState
     ID3D11Buffer *glyphs;
     ID3D11Buffer *particles;
     ID3D11ShaderResourceView *atlas;
+    ID3D11ShaderResourceView *image;
     ID3D11SamplerState *sampler;
     ID3D11BlendState *blend;
     ID3D11RasterizerState *rasterizer;
@@ -309,15 +310,46 @@ bool renderer_upload(Renderer *renderer, const Scene *scene)
         release_com(particles);
         return false;
     }
-    if (!state->target || scene->width != renderer->width || scene->height != renderer->height)
+    ID3D11ShaderResourceView *image = NULL;
+    if (scene->image)
     {
-        if (!resize_target(state, scene->width, scene->height))
+        D3D11_TEXTURE2D_DESC desc = { 0 };
+        desc.Width = scene->image_width;
+        desc.Height = scene->image_height;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA data = { scene->image, desc.Width * 4, 0 };
+        ID3D11Texture2D *texture = NULL;
+        HRESULT status = ID3D11Device_CreateTexture2D(state->device, &desc, &data, &texture);
+        if (SUCCEEDED(status))
+        {
+            status = ID3D11Device_CreateShaderResourceView(state->device,
+                         (ID3D11Resource *)texture, NULL, &image);
+            ID3D11Texture2D_Release(texture);
+        }
+        if (!checked(state, status, "wallpaper image"))
         {
             release_com(glyphs);
             release_com(particles);
             return false;
         }
     }
+    if (!state->target || scene->width != renderer->width || scene->height != renderer->height)
+    {
+        if (!resize_target(state, scene->width, scene->height))
+        {
+            release_com(glyphs);
+            release_com(particles);
+            release_com(image);
+            return false;
+        }
+    }
+    release_com(state->image);
+    state->image = image;
     release_com(state->glyphs);
     release_com(state->particles);
     state->glyphs = glyphs;
@@ -368,7 +400,8 @@ bool renderer_draw(Renderer *renderer, const Scene *scene, const Settings *optio
                                           NULL, &uniforms, 0, 0);
     ID3D11DeviceContext_VSSetConstantBuffers(state->context, 0, 1, &state->constants);
     ID3D11DeviceContext_PSSetConstantBuffers(state->context, 0, 1, &state->constants);
-    ID3D11DeviceContext_PSSetShaderResources(state->context, 0, 1, &state->atlas);
+    ID3D11ShaderResourceView *texture = state->image ? state->image : state->atlas;
+    ID3D11DeviceContext_PSSetShaderResources(state->context, 0, 1, &texture);
     ID3D11DeviceContext_PSSetSamplers(state->context, 0, 1, &state->sampler);
     draw_instances(state, state->glyphs, renderer->static_count);
     if (renderer->particle_count)
@@ -465,6 +498,7 @@ void renderer_destroy(Renderer *renderer)
     release_com(state->particles);
     release_com(state->constants);
     release_com(state->target);
+    release_com(state->image);
     release_com(state->atlas);
     release_com(state->sampler);
     release_com(state->blend);

@@ -52,6 +52,9 @@ set(ASCIIWISP_SOURCES
     src/render/render_common.c
     src/render/renderer_backend.c
     src/scene/scene.c
+    src/scene/yggdrasil.c
+    src/scene/design.c
+    src/ui/library.c
     src/scene/environments.c
     src/platform/desktop.c
     src/config/settings.c
@@ -61,7 +64,7 @@ add_executable(AsciiWisp WIN32 ${ASCIIWISP_SOURCES} src/render/renderer.c)
 add_executable(AsciiWispD3D11 WIN32 ${ASCIIWISP_SOURCES} src/render/renderer_d3d11.c)
 foreach(target AsciiWisp AsciiWispD3D11)
     target_include_directories(${target} PRIVATE src assets "${CMAKE_CURRENT_BINARY_DIR}/generated")
-    target_link_libraries(${target} PRIVATE glfw gdi32 user32 shell32 dwmapi wtsapi32 advapi32 psapi comctl32 uxtheme comdlg32)
+    target_link_libraries(${target} PRIVATE glfw gdi32 user32 shell32 dwmapi wtsapi32 advapi32 psapi comctl32 uxtheme comdlg32 windowscodecs ole32)
     target_compile_definitions(${target} PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /wd4100)

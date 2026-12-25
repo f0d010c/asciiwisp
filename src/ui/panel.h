@@ -12,6 +12,8 @@ typedef struct
     HWND heading;
     HWND scene_label;
     HWND scene_combo;
+    HWND library;
+    HWND design_label;
     HWND theme_combo;
     HWND density_combo;
     HWND fps_combo;
@@ -48,7 +50,7 @@ typedef struct
     bool changed;
     bool rebuild;
     bool close_requested;
-    bool layout_forest;
+    int layout_scene;
     bool layout_preview;
     int compact_width;
     int preview_width;
@@ -59,5 +61,6 @@ typedef struct
 
 bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance);
 void panel_sync(Panel *panel);
+void open_library(Panel *panel);
 void panel_close(Panel *panel);
 #endif

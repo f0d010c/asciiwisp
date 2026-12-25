@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "scene/design.h"
 #include "scene/scene.h"
 #include <wchar.h>
 #include <stdlib.h>
@@ -217,6 +218,7 @@ static const SettingField setting_fields[] = {
     { L"seasonal", offsetof(Settings, seasonal), SETTING_TOGGLE, 1, 0, 1, false },
     { L"season_minutes", offsetof(Settings, season_minutes), SETTING_INTEGER, 20, 1, 120, false },
     { L"show_preview", offsetof(Settings, show_preview), SETTING_TOGGLE, 0, 0, 1, false },
+    { L"design_fit", offsetof(Settings, design_fit), SETTING_TOGGLE, 0, 0, 1, false },
     { L"static_mode", offsetof(Settings, static_mode), SETTING_TOGGLE, 0, 0, 1, false }
 };
 
@@ -243,6 +245,14 @@ static void read_values(Settings *settings)
         }
     }
 
+    GetPrivateProfileStringW(L"wallpaper", L"design", L"", settings->design,
+                             ARRAYSIZE(settings->design), settings->path);
+    WCHAR path[MAX_PATH];
+    if (settings->scene == SCENE_DESIGN &&
+        (!design_path(settings->design, path) || GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES))
+    {
+        settings->scene = SCENE_FOREST;
+    }
     uint32_t legacy =
         (uint32_t)GetPrivateProfileIntW(L"wallpaper", L"seed", 182704, settings->path);
     for (int i = 0; i < SCENE_COUNT; i++)
@@ -295,6 +305,7 @@ static bool write_values(const Settings *settings, const WCHAR *path)
                  i == settings->scene ? settings->seed : settings->scene_seeds[i]);
         ok &= WritePrivateProfileStringW(L"wallpaper", key, value, path) != 0;
     }
+    ok &= WritePrivateProfileStringW(L"wallpaper", L"design", settings->design, path);
     WCHAR seed[32];
     swprintf(seed, 32, L"%u", settings->seed);
     ok &= WritePrivateProfileStringW(L"wallpaper", L"seed", seed, path) != 0;

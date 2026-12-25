@@ -206,7 +206,20 @@ static bool rebuild_scene(Application *application)
     if (!renderer_rebuild_scene(&application->renderer, &application->scene, w, h, cw, ch,
                                 &application->settings, application->scene.clock))
     {
-        return false;
+        if (application->settings.scene != SCENE_DESIGN)
+        {
+            return false;
+        }
+        application_log("Cannot load the custom design. Returning to Whispering grove.");
+        settings_select_scene(&application->settings, SCENE_FOREST);
+        application->settings_dirty = true;
+        application->panel_rebuild = true;
+        panel_sync(&application->panel);
+        if (!renderer_rebuild_scene(&application->renderer, &application->scene, w, h, cw, ch,
+                                    &application->settings, application->scene.clock))
+        {
+            return false;
+        }
     }
     application->width = w;
     application->height = h;
@@ -419,8 +432,9 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
             (!application->preview && desktop_idle(application->settings.idle_seconds)) ||
             visibility == DESKTOP_HIDDEN ||
             (application->preview && glfwGetWindowAttrib(application->window, GLFW_ICONIFIED));
-        bool static_visible = application->settings.static_mode && !blocked;
-        bool suspend = blocked || application->settings.static_mode;
+        bool still = application->settings.static_mode || application->settings.scene == SCENE_DESIGN;
+        bool static_visible = still && !blocked;
+        bool suspend = blocked || still;
         if (last_static != application->settings.static_mode)
         {
             last_static = application->settings.static_mode;
@@ -483,6 +497,7 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
         }
         if (application->rebuild && !blocked)
         {
+            application->redraw_requested = true;
             if (!rebuild_scene(application))
             {
                 application_log("Scene regeneration failed");
@@ -577,6 +592,18 @@ static bool run_frames(Application *application, HWND native, int refresh, bool 
     {
         desktop_hide(&application->desktop, native);
     }
+    if (application->preview && !application->capture &&
+        !glfwGetWindowAttrib(application->window, GLFW_MAXIMIZED) &&
+        !glfwGetWindowAttrib(application->window, GLFW_ICONIFIED))
+    {
+        int width, height;
+        glfwGetWindowSize(application->window, &width, &height);
+        WCHAR value[24];
+        swprintf_s(value, ARRAYSIZE(value), L"%d", width);
+        WritePrivateProfileStringW(L"windows", L"preview_width", value, application->settings.path);
+        swprintf_s(value, ARRAYSIZE(value), L"%d", height);
+        WritePrivateProfileStringW(L"windows", L"preview_height", value, application->settings.path);
+    }
     report_stats(application, glfwGetTime() - begin, start_cpu, all_frames);
     if (application->panel.window)
     {
@@ -613,8 +640,21 @@ static int run(Application *application, HINSTANCE instance)
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
     glfwWindowHint(GLFW_DECORATED, application->preview ? GLFW_TRUE : GLFW_FALSE);
     glfwWindowHint(GLFW_FOCUS_ON_SHOW, application->preview ? GLFW_TRUE : GLFW_FALSE);
-    int window_width = application->preview ? 1280 : mode->width,
-        window_height = application->preview ? (application->capture ? 720 : 800) : mode->height;
+    int window_width = mode->width;
+    int window_height = mode->height;
+    if (application->preview)
+    {
+        window_width = 1280;
+        window_height = 720;
+        if (!application->capture)
+        {
+            const WCHAR *path = application->settings.path;
+            int width = GetPrivateProfileIntW(L"windows", L"preview_width", 1280, path);
+            int height = GetPrivateProfileIntW(L"windows", L"preview_height", 800, path);
+            window_width = min(mode->width, max(320, width));
+            window_height = min(mode->height, max(240, height));
+        }
+    }
     application->window =
         glfwCreateWindow(window_width, window_height, "AsciiWisp | Whispering grove", NULL, NULL);
     if (!application->window)
@@ -678,7 +718,8 @@ static int run(Application *application, HINSTANCE instance)
     }
     bool failed =
         !renderer_draw(&application->renderer, &application->scene, &application->settings);
-    if (!failed && application->capture && application->settings.static_mode)
+    if (!failed && application->capture &&
+        (application->settings.static_mode || application->settings.scene == SCENE_DESIGN))
     {
         capture_frame(application);
     }
@@ -815,7 +856,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command, int sh
     }
     const char *selected_scene = strstr(command, "--scene=");
     int scene = selected_scene ? atoi(selected_scene + 8) : -1;
-    if (scene < 0 || scene >= SCENE_COUNT)
+    if (scene < 0 || scene >= SCENE_DESIGN)
     {
         scene = -1;
     }

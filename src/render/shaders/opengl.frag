@@ -15,5 +15,7 @@ layout(std140) uniform Frame
 
 void main()
 {
-    FragColor = shadeGlyph(uv, texture(atlas, uv).rg, color, kind, glow, brightness);
+    vec4 sampleColor = texture(atlas, uv);
+    FragColor = kind == 22.0 ? sampleColor :
+        shadeGlyph(uv, sampleColor.rg, color, kind, glow, brightness);
 }

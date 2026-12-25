@@ -83,6 +83,8 @@ void animateGlyph(
         pos += away * nearMouse * nearMouse * mouseStrength * .05;
     }
     vec2 scale = cell * vec2(1.38, 1.35);
+    if (kind == 22.0)
+        scale = cell;
     if (kind == 19.0)
         scale *= 1.3;
     if (kind == 20.0 || kind == 21.0)
@@ -103,7 +105,7 @@ void animateGlyph(
     float ch = clamp(positionGlyph.z - 32.0, 0.0, 95.0);
     vec2 tile = vec2(mod(ch, 16.0), floor(ch / 16.0));
     uv = (tile + mix(vec2(0.02, 0.02), vec2(0.98, 0.98), corner)) / vec2(16.0, 6.0);
-    if (kind == 20.0 || kind == 21.0)
+    if (kind == 20.0 || kind == 21.0 || kind == 22.0)
         uv = corner;
     color = tint;
     if ((kind > 1.5 && kind < 2.5) || kind == 18.0 || kind == 21.0)
