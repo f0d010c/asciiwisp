@@ -57,5 +57,5 @@ Output vertex_main(Input input, uint vertex : SV_VertexID)
 
 float4 pixel_main(Output input) : SV_Target
 {
-    return shadeGlyph(atlas.Sample(atlasSampler, input.uv), input.color, input.kind, glow, brightness);
+    return shadeGlyph(input.uv, atlas.Sample(atlasSampler, input.uv), input.color, input.kind, glow, brightness);
 }

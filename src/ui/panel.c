@@ -554,7 +554,7 @@ void panel_sync(Panel *panel)
     SetWindowTextW(panel->preview_label, name);
     static const WCHAR *motion[] = { L"Wind strength", L"Spiral motion", L"Wave motion",
                                      L"Rain speed",    L"Cloud drift",   L"Lava and ember flow",
-                                     L"Ribbon motion", L"Wind strength" };
+                                     L"Ribbon motion", L"Wind strength", L"Wind strength" };
     SetWindowTextW(panel->slider_label[0], motion[s->scene]);
     sync_history(panel);
     RECT client;

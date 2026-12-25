@@ -15,6 +15,7 @@ typedef enum
     SCENE_VOLCANO,
     SCENE_AURORA,
     SCENE_SAKURA,
+    SCENE_GINKGO,
     SCENE_COUNT
 } SceneId;
 

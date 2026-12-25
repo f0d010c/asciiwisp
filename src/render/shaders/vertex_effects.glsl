@@ -14,7 +14,7 @@ void animateGlyph(
     kind = kindPhase.x;
     float phase = kindPhase.y;
     float height = clamp(0.875 - pos.y / resolution.y, 0.0, 0.8);
-    if (kind > 0.5 && kind < 2.5)
+    if ((kind > 0.5 && kind < 2.5) || kind == 18.0 || kind == 21.0)
     {
         float gust =
             sin(clockTime * 0.52 - pos.x / resolution.y * 5.7 + pos.y / resolution.y * 4.2) +
@@ -83,6 +83,10 @@ void animateGlyph(
         pos += away * nearMouse * nearMouse * mouseStrength * .05;
     }
     vec2 scale = cell * vec2(1.38, 1.35);
+    if (kind == 19.0)
+        scale *= 1.3;
+    if (kind == 20.0 || kind == 21.0)
+        scale = vec2(cell.y, cell.y) * (kind == 20.0 ? 3.4 : 3.2);
     if (kind == 8.0)
         scale *= vec2(.90, 1.55);
     vec2 offset = (corner - 0.5) * scale;
@@ -99,8 +103,10 @@ void animateGlyph(
     float ch = clamp(positionGlyph.z - 32.0, 0.0, 95.0);
     vec2 tile = vec2(mod(ch, 16.0), floor(ch / 16.0));
     uv = (tile + mix(vec2(0.02, 0.02), vec2(0.98, 0.98), corner)) / vec2(16.0, 6.0);
+    if (kind == 20.0 || kind == 21.0)
+        uv = corner;
     color = tint;
-    if (kind > 1.5 && kind < 2.5)
+    if ((kind > 1.5 && kind < 2.5) || kind == 18.0 || kind == 21.0)
     {
         color.a *= 0.93 + 0.07 * sin(clockTime * 1.1 + phase);
         color.rgb *= 0.94 + 0.12 * sin(clockTime * 0.65 + phase * 2.3);
@@ -110,7 +116,7 @@ void animateGlyph(
         float lum = max(color.r, max(color.g, color.b));
         color.rgb = mix(color.rgb, seasonTint * lum, seasonMix);
     }
-    if (kind > 2.5 && kind < 3.5)
+    if ((kind > 2.5 && kind < 3.5) || kind == 19.0 || kind == 20.0)
     {
         float star = sin(clockTime * (0.6 + 0.15 * sin(phase)) + phase);
         color.a *= 0.58 + 0.42 * star * star;

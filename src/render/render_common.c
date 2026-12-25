@@ -134,7 +134,8 @@ void renderer_clear_color(float color[4], int scene)
     const float colors[SCENE_COUNT][3] = { { .009f, .0095f, .014f }, { .008f, .009f, .021f },
                                            { .006f, .015f, .024f },  { .009f, .010f, .018f },
                                            { .008f, .009f, .021f },  { .018f, .008f, .010f },
-                                           { .005f, .012f, .021f },  { .018f, .008f, .017f } };
+                                           { .005f, .012f, .021f },  { .018f, .008f, .017f },
+                                           { .003f, .003f, .005f } };
     if (scene < 0 || scene >= SCENE_COUNT)
     {
         scene = SCENE_FOREST;

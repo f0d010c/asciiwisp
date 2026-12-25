@@ -15,5 +15,5 @@ layout(std140) uniform Frame
 
 void main()
 {
-    FragColor = shadeGlyph(texture(atlas, uv).rg, color, kind, glow, brightness);
+    FragColor = shadeGlyph(uv, texture(atlas, uv).rg, color, kind, glow, brightness);
 }
