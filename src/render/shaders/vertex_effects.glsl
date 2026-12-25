@@ -82,7 +82,41 @@ void animateGlyph(
         float nearMouse = max(0.0, 1.0 - length(away) / (resolution.y * .12));
         pos += away * nearMouse * nearMouse * mouseStrength * .05;
     }
+    if (kind == 23.0)
+    {
+        float pulse = .5 + .5 * cos(phase + clockTime * 1.4);
+        tint.rgb *= .79 + .38 * pulse * pulse;
+    }
+    if (kind == 24.0)
+    {
+        float sway = sin(motionTime * .38 - pos.x / resolution.y * 8.0 + normalizedY * 6.0);
+        pos.x += sway * cell.x * height * .78 * wind;
+        pos.y += sin(motionTime * .7 + phase) * cell.y * .05 * wind;
+        tint.rgb *= .92 + .12 * sin(clockTime * .85 + phase);
+    }
+    if (kind == 26.0)
+    {
+        pos.x += sin(motionTime * .45 + phase + normalizedY * 4.0) * cell.x * .65 * wind;
+        tint.a *= .72 + .28 * sin(clockTime * 1.2 + phase - normalizedY * 18.0);
+    }
+    if (kind == 25.0)
+    {
+        float speed = .025 + .012 * sin(phase);
+        pos.y = mod(pos.y - motionTime * resolution.y * speed, resolution.y);
+        pos.x += sin(motionTime * .55 + phase + normalizedY * 8.0) * resolution.y * .025;
+        tint.a *= smoothstep(.0, .16, pos.y / resolution.y) *
+                  (1.0 - smoothstep(.78, 1.0, pos.y / resolution.y));
+        tint.a *= .55 + .45 * sin(clockTime * 1.3 + phase);
+    }
+    if (kind == 24.0 || kind == 25.0)
+    {
+        vec2 away = pos - mousePos;
+        float proximity = max(0.0, 1.0 - length(away) / (resolution.y * .13));
+        pos += away * proximity * proximity * mouseStrength * .035;
+    }
     vec2 scale = cell * vec2(1.38, 1.35);
+    if (kind == 23.0 || kind == 24.0)
+        scale *= 1.12;
     if (kind == 22.0)
         scale = cell;
     if (kind == 19.0)
