@@ -14,6 +14,7 @@ typedef struct
     int cell_height;
     int theme;
     int scene;
+    unsigned hidden_scenes;
     int idle_seconds;
     int season_minutes;
     bool seasonal;
@@ -53,6 +54,8 @@ bool settings_save(const Settings *settings);
 bool settings_save_preset(const Settings *settings, const WCHAR *path);
 bool settings_load_preset(Settings *settings, const WCHAR *path);
 void settings_presets_dir(WCHAR path[MAX_PATH]);
+bool settings_scene_visible(const Settings *settings, int scene);
+int settings_fallback_scene(const Settings *settings);
 void settings_select_scene(Settings *settings, int scene);
 void settings_select_seed(Settings *settings, uint32_t seed);
 void settings_regenerate(Settings *settings);

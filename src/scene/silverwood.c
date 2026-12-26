@@ -416,7 +416,7 @@ static bool paint(Scene *scene, const Tree *tree)
     return true;
 }
 
-bool make_yggdrasil(Scene *scene, uint32_t seed)
+bool make_silverwood(Scene *scene, uint32_t seed)
 {
     float scale = fminf(scene->height * .84f, scene->width * .64f);
     Tree tree = {

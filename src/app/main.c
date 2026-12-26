@@ -211,7 +211,8 @@ static bool rebuild_scene(Application *application)
             return false;
         }
         application_log("Cannot load the custom design. Returning to Whispering grove.");
-        settings_select_scene(&application->settings, SCENE_FOREST);
+        application->settings.design[0] = 0;
+        settings_select_scene(&application->settings, settings_fallback_scene(&application->settings));
         application->settings_dirty = true;
         application->panel_rebuild = true;
         panel_sync(&application->panel);
@@ -229,7 +230,7 @@ static bool rebuild_scene(Application *application)
     if (application->log)
     {
         fprintf(application->log, "Scene %d: %dx%d, %zu glyphs, %zu particles, cell %dx%d\n",
-                application->settings.scene, w, h, application->scene.count,
+                scene_file_id(application->settings.scene), w, h, application->scene.count,
                 application->scene.particle_count, cw, ch);
         fflush(application->log);
     }
@@ -361,7 +362,7 @@ static void capture_frame(Application *application)
     }
     WCHAR path[MAX_PATH], filename[40];
     settings_exe_dir(path);
-    swprintf(filename, 40, L"\\capture_%d.bmp", application->settings.scene);
+    swprintf(filename, 40, L"\\capture_%d.bmp", scene_file_id(application->settings.scene));
     wcscat_s(path, MAX_PATH, filename);
     FILE *file = _wfopen(path, L"wb");
     if (file)
@@ -805,7 +806,7 @@ static bool launch_renderer(RendererBackend backend, RendererBackend fallback,
     }
     if (options.scene >= 0)
     {
-        swprintf_s(option, 64, L" --scene=%d", options.scene);
+        swprintf_s(option, 64, L" --scene=%d", scene_file_id(options.scene));
         wcscat_s(command, MAX_PATH + 256, option);
     }
     if (fallback != RENDERER_BACKEND_NONE)
@@ -855,7 +856,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command, int sh
         application.profile_seconds = 2;
     }
     const char *selected_scene = strstr(command, "--scene=");
-    int scene = selected_scene ? atoi(selected_scene + 8) : -1;
+    int scene = selected_scene ? scene_from_file_id(atoi(selected_scene + 8)) : -1;
     if (scene < 0 || scene >= SCENE_DESIGN)
     {
         scene = -1;

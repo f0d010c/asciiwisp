@@ -20,13 +20,13 @@
   <img src="assets/readme/whispering-grove.webp" width="100%" alt="Animation of a glowing procedural ASCII tree swaying in the wind, with falling leaves and twinkling stars">
 </div>
 
-AsciiWisp generates animated environments directly on the Windows desktop, behind the desktop icons. Every scene is built from ASCII glyphs, mathematical functions, seeded procedural generation and GPU shaders. Trees sway in the wind, galaxies rotate, oceans roll and auroras move in real time.
+AsciiWisp generates animated environments directly on the Windows desktop, behind the desktop icons. Every scene is built from ASCII glyphs, mathematical functions, seeded procedural generation and GPU shaders. Trees sway in the wind, petals fall and a spiral galaxy turns behind your desktop icons.
 
 The engine is written in C17 from the ground up, with an emphasis on efficient resource use and practical graphics and systems programming.
 
 ## Scenes
 
-Every scene can be regenerated with a new seed. Saved seeds let you return to your favorite variations.
+Each built-in scene can be regenerated with a new seed. Saved seeds let you return to your favorite variations.
 
 <table>
   <tr>
@@ -43,33 +43,9 @@ Every scene can be regenerated with a new seed. Saved seeds let you return to yo
   </tr>
   <tr>
     <td valign="top">
-      <img src="assets/readme/tempest-sea.png" width="100%" alt="Tempest Sea"><br>
-      <strong>Tempest Sea</strong><br>
-      Rolling waves, rain and intermittent lightning.
-    </td>
-    <td valign="top">
-      <img src="assets/readme/midnight-metropolis.png" width="100%" alt="Midnight Metropolis"><br>
-      <strong>Midnight Metropolis</strong><br>
-      Neon skyscrapers, falling rain and shimmering reflections.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <img src="assets/readme/veil-nebula.png" width="100%" alt="Veil Nebula"><br>
-      <strong>Veil Nebula</strong><br>
-      Flowing stellar gas clouds and a scattered field of stars.
-    </td>
-    <td valign="top">
-      <img src="assets/readme/ember-caldera.png" width="100%" alt="Ember Caldera"><br>
-      <strong>Ember Caldera</strong><br>
-      Volcanic terrain, radiant lava and drifting embers.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <img src="assets/readme/polar-lights.png" width="100%" alt="Polar Lights"><br>
-      <strong>Polar Lights</strong><br>
-      Animated aurora ribbons, mountain silhouettes and a reflective lake.
+      <img src="assets/readme/silverwood.png" width="100%" alt="Silverwood"><br>
+      <strong>Silverwood</strong><br>
+      A monochrome tree with a twisting trunk and a canopy shaded by character density.
     </td>
     <td valign="top">
       <img src="assets/readme/sakura-bloom.png" width="100%" alt="Sakura Bloom"><br>
@@ -89,7 +65,7 @@ Download the Windows x64 setup executable from the [latest release](https://gith
 
 A portable ZIP is also available. Extract the entire archive to a writable folder and run `AsciiWisp.exe`. Keep `AsciiWispD3D11.exe` in the same folder to enable renderer switching.
 
-Windows 10 or 11 and an OpenGL 3.3 or Direct3D 11-compatible graphics driver are required. If the wallpaper flickers with OpenGL, select Direct3D 11 in Settings.
+Windows 10 or 11 and an OpenGL 3.3 or Direct3D 11-compatible graphics driver are required. If the wallpaper flickers with OpenGL, select Direct3D 11 under **Settings → Advanced → Renderer**.
 
 Release executables are unsigned, so Windows SmartScreen may show a prompt. To uninstall the installed version, use Windows Settings > Apps. Local settings, seed history and presets are retained.
 
@@ -118,7 +94,7 @@ cmake --build build --config Release --parallel
 
 AsciiWisp attaches to the primary desktop behind its icons and adds a golden tree icon to the system tray.
 
-The build produces a second executable, `AsciiWispD3D11.exe`, for the same scenes and settings using the Direct3D 11 renderer. With both executables in the same folder, choose **Renderer** in Settings or the tray menu. AsciiWisp restarts with the selected renderer and remembers the selection for future launches.
+The build produces a second executable, `AsciiWispD3D11.exe`, for the same scenes and settings using the Direct3D 11 renderer. With both executables in the same folder, choose **Renderer** in the Advanced tab or the tray menu. AsciiWisp restarts with the selected renderer and remembers the selection for future launches.
 
 Existing installations can reuse their `settings.ini`, `seed_history.txt` and `presets` directory alongside the new executables.
 
@@ -150,12 +126,11 @@ The executable also supports these commands.
 
 The native dark settings panel applies changes live. Use the optional preview to see your adjustments in a separate window.
 
-- **Appearance** — scene selection, character density, brightness and glyph glow.
-- **Motion** — scene-specific movement speed and cursor influence.
-- **Whispering Grove** — palettes and an automatic seasonal color cycle. Sakura Bloom has a dedicated cherry blossom palette.
-- **Seeds** — regenerate scenes and revisit previously generated variations.
-- **Performance** — visible and partial frame-rate limits.
-- **Startup** — launch automatically with Windows.
+- **Appearance** — choose a scene, adjust brightness and glow, and toggle live preview, static mode or startup with Windows.
+- **Advanced** — adjust character density, motion, cursor influence, frame rates and the renderer. Revisit saved seeds here.
+- **Whispering Grove** — pick a forest palette in Appearance and set the seasonal cycle in Advanced.
+
+Open **Designs...** to draw ASCII art or import a static text file, PNG, JPEG or BMP. Uncheck a built-in scene to remove it from the picker and tray. Check it again to restore it. With all four hidden and no custom design selected, the wallpaper is black.
 
 ### Static mode
 
@@ -255,7 +230,8 @@ src/
 | [tray.c](src/ui/tray.c) | Tray icon, menu and commands |
 | [preview.c](src/app/preview.c) | Live settings preview and its renderer lifecycle |
 | [scene.c](src/scene/scene.c) | Forest and sakura generation, leaf and petal simulation, shared scene utilities |
-| [environments.c](src/scene/environments.c) | The six additional procedural environments |
+| [environments.c](src/scene/environments.c) | Spiral Night generation |
+| [silverwood.c](src/scene/silverwood.c) | Monochrome tree and glyph shading |
 | [render_common.c](src/render/render_common.c) | Shared glyph atlas, frame uniforms and scene rebuilding |
 | [shaders](src/render/shaders/) | Shared glyph animation and shading, with OpenGL and Direct3D entry points |
 | [renderer.c](src/render/renderer.c) | OpenGL instanced rendering, uniform buffers and GPU resource lifetime |
@@ -271,7 +247,7 @@ C17 handles engine logic, memory and simulation. OpenGL 3.3 with GLSL and Direct
 
 ## Development status
 
-AsciiWisp currently supports eight procedural environments, desktop integration, live settings, presets, static mode and adaptive rendering. All eight scene generators have been rendered and inspected. Static mode has been verified to resume at the exact same simulation timestamp. Preset loading has been tested with valid and invalid files.
+AsciiWisp currently supports four procedural environments, desktop integration, live settings, presets, static mode and adaptive rendering. All four scene generators have been rendered and inspected. Static mode has been verified to resume at the exact same simulation timestamp. Preset loading has been tested with valid and invalid files.
 
 The current implementation targets the primary monitor. Explorer attachment depends on Windows shell behavior, and a standard preview window is available if desktop attachment fails. Both renderers have been tested on Windows, including an AMD laptop. Performance across different hardware remains an area for further testing.
 

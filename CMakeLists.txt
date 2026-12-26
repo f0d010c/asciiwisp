@@ -52,7 +52,7 @@ set(ASCIIWISP_SOURCES
     src/render/render_common.c
     src/render/renderer_backend.c
     src/scene/scene.c
-    src/scene/yggdrasil.c
+    src/scene/silverwood.c
     src/scene/design.c
     src/ui/library.c
     src/scene/environments.c

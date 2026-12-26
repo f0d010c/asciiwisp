@@ -9,7 +9,9 @@ typedef struct
 {
     HWND window;
     HWND host;
-    HWND heading;
+    HWND appearance_tab;
+    HWND advanced_tab;
+    bool advanced;
     HWND scene_label;
     HWND scene_combo;
     HWND library;
@@ -41,7 +43,6 @@ typedef struct
     HWND renderer_label;
     HWND renderer_combo;
     HFONT font;
-    HFONT title_font;
     HBRUSH background;
     HBRUSH surface;
     HBRUSH accent;
@@ -62,5 +63,6 @@ typedef struct
 bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance);
 void panel_sync(Panel *panel);
 void open_library(Panel *panel);
+void style_checkbox(Panel *panel, HWND window);
 void panel_close(Panel *panel);
 #endif

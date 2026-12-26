@@ -9,19 +9,15 @@ typedef enum
 {
     SCENE_FOREST,
     SCENE_GALAXY,
-    SCENE_OCEAN,
-    SCENE_CITY,
-    SCENE_NEBULA,
-    SCENE_VOLCANO,
-    SCENE_AURORA,
     SCENE_SAKURA,
-    SCENE_GINKGO,
-    SCENE_YGGDRASIL,
+    SCENE_SILVERWOOD,
     SCENE_DESIGN,
     SCENE_COUNT
 } SceneId;
 
 const wchar_t *scene_name(int id);
+int scene_file_id(int scene);
+int scene_from_file_id(int id);
 
 typedef struct
 {

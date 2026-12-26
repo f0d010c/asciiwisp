@@ -88,7 +88,7 @@ uint32_t *settings_seed_history(const Settings *settings, int scene, size_t *cou
     char line[96];
     while (fgets(line, sizeof line, file))
     {
-        if (sscanf(line, "%d %u", &id, &value) != 2 || id != scene)
+        if (sscanf(line, "%d %u", &id, &value) != 2 || id != scene_file_id(scene))
         {
             continue;
         }
@@ -137,13 +137,13 @@ static void record_seed(const Settings *settings, int scene, uint32_t seed)
     unsigned value;
     while (fgets(line, sizeof line, file))
     {
-        if (sscanf(line, "%d %u", &id, &value) == 2 && id == scene && value == seed)
+        if (sscanf(line, "%d %u", &id, &value) == 2 && id == scene_file_id(scene) && value == seed)
         {
             fclose(file);
             return;
         }
     }
-    fprintf(file, "%d %u\n", scene, seed);
+    fprintf(file, "%d %u\n", scene_file_id(scene), seed);
     fclose(file);
 }
 
@@ -155,9 +155,27 @@ void settings_select_seed(Settings *settings, uint32_t seed)
     record_seed(settings, settings->scene, seed);
 }
 
+bool settings_scene_visible(const Settings *settings, int scene)
+{
+    return scene >= 0 && scene < SCENE_DESIGN &&
+           !(settings->hidden_scenes & (1u << scene_file_id(scene)));
+}
+
+int settings_fallback_scene(const Settings *settings)
+{
+    for (int i = 0; i < SCENE_DESIGN; i++)
+    {
+        if (settings_scene_visible(settings, i))
+        {
+            return i;
+        }
+    }
+    return SCENE_DESIGN;
+}
+
 void settings_select_scene(Settings *settings, int scene)
 {
-    if (scene < 0 || scene >= SCENE_COUNT)
+    if (scene != SCENE_DESIGN && !settings_scene_visible(settings, scene))
     {
         return;
     }
@@ -187,6 +205,7 @@ void settings_regenerate(Settings *settings)
 typedef enum
 {
     SETTING_INTEGER,
+    SETTING_SCENE,
     SETTING_PERCENT,
     SETTING_TOGGLE
 } SettingType;
@@ -209,7 +228,7 @@ static const SettingField setting_fields[] = {
     { L"cell_width", offsetof(Settings, cell_width), SETTING_INTEGER, 9, 6, 24, true },
     { L"cell_height", offsetof(Settings, cell_height), SETTING_INTEGER, 13, 9, 36, true },
     { L"theme", offsetof(Settings, theme), SETTING_INTEGER, 0, 0, 2, false },
-    { L"scene", offsetof(Settings, scene), SETTING_INTEGER, 0, 0, SCENE_COUNT - 1, true },
+    { L"scene", offsetof(Settings, scene), SETTING_SCENE, 0, 0, 10, true },
     { L"wind_percent", offsetof(Settings, wind), SETTING_PERCENT, 100, 0, 250, false },
     { L"glow_percent", offsetof(Settings, glow), SETTING_PERCENT, 80, 0, 200, false },
     { L"brightness_percent", offsetof(Settings, brightness), SETTING_PERCENT, 110, 20, 180, false },
@@ -236,6 +255,9 @@ static void read_values(Settings *settings)
             case SETTING_INTEGER:
                 *(int *)member = value;
                 break;
+            case SETTING_SCENE:
+                settings->scene = scene_from_file_id(value);
+                break;
             case SETTING_PERCENT:
                 *(float *)member = (float)value / 100;
                 break;
@@ -248,17 +270,21 @@ static void read_values(Settings *settings)
     GetPrivateProfileStringW(L"wallpaper", L"design", L"", settings->design,
                              ARRAYSIZE(settings->design), settings->path);
     WCHAR path[MAX_PATH];
-    if (settings->scene == SCENE_DESIGN &&
-        (!design_path(settings->design, path) || GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES))
+    if (!design_path(settings->design, path) || GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES)
     {
-        settings->scene = SCENE_FOREST;
+        settings->design[0] = 0;
+    }
+    bool valid_design = settings->scene == SCENE_DESIGN && settings->design[0];
+    if (!valid_design && !settings_scene_visible(settings, settings->scene))
+    {
+        settings->scene = settings_fallback_scene(settings);
     }
     uint32_t legacy =
         (uint32_t)GetPrivateProfileIntW(L"wallpaper", L"seed", 182704, settings->path);
     for (int i = 0; i < SCENE_COUNT; i++)
     {
         WCHAR key[24];
-        swprintf(key, 24, L"seed_%d", i);
+        swprintf(key, 24, L"seed_%d", scene_file_id(i));
         settings->scene_seeds[i] =
             (uint32_t)GetPrivateProfileIntW(L"wallpaper", key, legacy, settings->path);
     }
@@ -270,6 +296,8 @@ void settings_load(Settings *settings)
     ZeroMemory(settings, sizeof *settings);
     settings_exe_dir(settings->path);
     wcscat_s(settings->path, MAX_PATH, L"\\settings.ini");
+    settings->hidden_scenes =
+        GetPrivateProfileIntW(L"library", L"hidden_scenes", 0, settings->path);
     read_values(settings);
     record_seed(settings, settings->scene, settings->seed);
 }
@@ -287,6 +315,9 @@ static bool write_values(const Settings *settings, const WCHAR *path)
             case SETTING_INTEGER:
                 value = *(const int *)member;
                 break;
+            case SETTING_SCENE:
+                value = scene_file_id(settings->scene);
+                break;
             case SETTING_PERCENT:
                 value = (int)(*(const float *)member * 100 + .5f);
                 break;
@@ -300,7 +331,7 @@ static bool write_values(const Settings *settings, const WCHAR *path)
     for (int i = 0; i < SCENE_COUNT; i++)
     {
         WCHAR key[24], value[32];
-        swprintf(key, 24, L"seed_%d", i);
+        swprintf(key, 24, L"seed_%d", scene_file_id(i));
         swprintf(value, 32, L"%u",
                  i == settings->scene ? settings->seed : settings->scene_seeds[i]);
         ok &= WritePrivateProfileStringW(L"wallpaper", key, value, path) != 0;
@@ -314,7 +345,10 @@ static bool write_values(const Settings *settings, const WCHAR *path)
 
 bool settings_save(const Settings *settings)
 {
-    return write_values(settings, settings->path);
+    bool ok = write_values(settings, settings->path);
+    WCHAR value[24];
+    swprintf(value, ARRAYSIZE(value), L"%u", settings->hidden_scenes);
+    return WritePrivateProfileStringW(L"library", L"hidden_scenes", value, settings->path) && ok;
 }
 
 bool settings_save_preset(const Settings *settings, const WCHAR *path)
@@ -367,7 +401,12 @@ bool settings_load_preset(Settings *settings, const WCHAR *path)
     }
     Settings loaded = *settings;
     wcscpy_s(loaded.path, MAX_PATH, path);
+    int scene = scene_from_file_id(GetPrivateProfileIntW(L"wallpaper", L"scene", 0, path));
     read_values(&loaded);
+    if (loaded.scene != scene)
+    {
+        return false;
+    }
     wcscpy_s(loaded.path, MAX_PATH, settings->path);
     record_seed(settings, settings->scene, settings->seed);
     *settings = loaded;

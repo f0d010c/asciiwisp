@@ -171,15 +171,27 @@ void tray_show_menu(Application *application)
     CheckMenuRadioItem(renderers, ID_RENDERER_OPENGL, ID_RENDERER_D3D11,
                        ID_RENDERER_OPENGL + renderer_backend_current(), MF_BYCOMMAND);
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)renderers, L"Renderer");
-    AppendMenuW(menu, MF_STRING, ID_PAUSE,
+    AppendMenuW(menu, MF_STRING | (application->settings.scene == SCENE_DESIGN ? MF_GRAYED : 0),
+                ID_PAUSE,
                 application->settings.static_mode ? L"Resume animation" : L"Static wallpaper");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
     for (int i = 0; i < SCENE_DESIGN; i++)
     {
+        if (!settings_scene_visible(&application->settings, i))
+        {
+            continue;
+        }
         AppendMenuW(scenes, MF_STRING | (application->settings.scene == i ? MF_CHECKED : 0),
                     ID_SCENE_BASE + i, scene_name(i));
     }
-    AppendMenuW(menu, MF_POPUP, (UINT_PTR)scenes, L"Scenes");
+    if (GetMenuItemCount(scenes))
+    {
+        AppendMenuW(menu, MF_POPUP, (UINT_PTR)scenes, L"Scenes");
+    }
+    else
+    {
+        DestroyMenu(scenes);
+    }
     for (int i = 0; i < (int)ARRAYSIZE(theme_names); i++)
     {
         AppendMenuW(themes, MF_STRING | (application->settings.theme == i ? MF_CHECKED : 0),
@@ -211,7 +223,8 @@ void tray_show_menu(Application *application)
     {
         AppendMenuW(density, MF_STRING, ID_DENSE + i, settings_densities[i].label);
     }
-    AppendMenuW(menu, MF_POPUP, (UINT_PTR)density, L"Character density");
+    AppendMenuW(menu, MF_POPUP | (application->settings.scene == SCENE_DESIGN ? MF_GRAYED : 0),
+                (UINT_PTR)density, L"Character density");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
     AppendMenuW(menu, MF_STRING | (settings_startup_enabled() ? MF_CHECKED : 0), ID_STARTUP,
                 L"Start with Windows");

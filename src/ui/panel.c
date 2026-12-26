@@ -26,6 +26,8 @@
 #define PRESET_LOAD 2030
 #define CONTROL_RENDERER 2031
 #define CONTROL_LIBRARY 2032
+#define CONTROL_APPEARANCE 2033
+#define CONTROL_ADVANCED 2034
 
 static const WCHAR *labels[] = { L"Wind strength", L"Glyph glow", L"Brightness",
                                  L"Cursor influence" };
@@ -221,11 +223,16 @@ static HWND combo(Panel *panel, int x, int y, int w, int id, const WCHAR **items
     return result;
 }
 
+void style_checkbox(Panel *panel, HWND window)
+{
+    SetWindowSubclass(window, checkbox_proc, 2, (DWORD_PTR)panel);
+}
+
 static HWND checkbox(Panel *panel, const WCHAR *text, int x, int y, int width, int height, int id)
 {
     HWND window =
         make_control(panel, L"BUTTON", text, BS_AUTOCHECKBOX | WS_TABSTOP, x, y, width, height, id);
-    SetWindowSubclass(window, checkbox_proc, 2, (DWORD_PTR)panel);
+    style_checkbox(panel, window);
     return window;
 }
 
@@ -352,10 +359,10 @@ enum
     PANEL_GAP = 20,
     COMPACT_WIDTH = 380,
     PREVIEW_WIDTH = 1180,
-    FOREST_HEIGHT = 810,
-    OTHER_HEIGHT = 666,
-    MIN_FOREST_HEIGHT = 746,
-    MIN_OTHER_HEIGHT = 624,
+    FOREST_HEIGHT = 600,
+    OTHER_HEIGHT = 532,
+    MIN_FOREST_HEIGHT = 540,
+    MIN_OTHER_HEIGHT = 470,
     MIN_PREVIEW_WIDTH = 960
 };
 
@@ -415,7 +422,7 @@ static int minimum_height(int layout_id)
 {
     if (layout_id == SCENE_DESIGN)
     {
-        return 352;
+        return 330;
     }
     return layout_id == SCENE_FOREST ? MIN_FOREST_HEIGHT : MIN_OTHER_HEIGHT;
 }
@@ -427,6 +434,21 @@ static const WCHAR *height_key(int layout_id)
         return L"design_height";
     }
     return layout_id == SCENE_FOREST ? L"forest_height" : L"panel_height";
+}
+
+static void show_controls(const HWND *controls, size_t count, bool visible)
+{
+    for (size_t i = 0; i < count; i++)
+    {
+        ShowWindow(controls[i], visible ? SW_SHOW : SW_HIDE);
+    }
+}
+
+static void move_slider(Panel *panel, int i, int x, int y, int width)
+{
+    MoveWindow(panel->slider_label[i], x, y, width - 80, 24, TRUE);
+    MoveWindow(panel->value[i], x + width - 70, y, 70, 24, TRUE);
+    MoveWindow(panel->slider[i], x - 8, y + 24, width + 16, 27, TRUE);
 }
 
 static void layout(Panel *panel, int width, int height)
@@ -450,86 +472,93 @@ static void layout(Panel *panel, int width, int height)
     int right = x + form_width;
     int half = (form_width - PANEL_GAP) / 2;
     int second = x + half + PANEL_GAP;
-    int min_height = minimum_height(panel_layout_id(panel->settings->scene));
-    int gap = min_int(14, 2 + max_int(0, (height - min_height) / (forest ? 12 : 9)));
     bool custom = panel->settings->scene == SCENE_DESIGN;
-    HWND animated[] = { panel->density_label, panel->density_combo, panel->fps_label,
-                        panel->fps_combo, panel->partial_label, panel->partial_combo,
-                        panel->seed_label, panel->seed_combo, panel->regenerate };
-    for (size_t i = 0; i < ARRAYSIZE(animated); i++)
-    {
-        ShowWindow(animated[i], custom ? SW_HIDE : SW_SHOW);
-    }
+    bool advanced = panel->advanced;
+    bool animated = !custom;
+    HWND basic[] = { panel->scene_label, panel->scene_combo, panel->library,
+                     panel->preview_toggle, panel->static_toggle, panel->startup };
+    HWND details[] = { panel->density_label, panel->density_combo, panel->fps_label,
+                       panel->fps_combo, panel->partial_label, panel->partial_combo,
+                       panel->seed_label, panel->seed_combo };
+    HWND palette[] = { panel->theme_label, panel->theme_combo };
+    HWND season[] = { panel->seasonal, panel->cycle_label, panel->season_combo };
+    HWND renderer[] = { panel->renderer_label, panel->renderer_combo };
+    show_controls(basic, ARRAYSIZE(basic), !advanced);
+    show_controls(details, ARRAYSIZE(details), advanced && animated);
+    show_controls(palette, ARRAYSIZE(palette), forest && !advanced);
+    show_controls(season, ARRAYSIZE(season), forest && advanced);
+    show_controls(renderer, ARRAYSIZE(renderer), advanced);
+    ShowWindow(panel->design_label, custom && !advanced ? SW_SHOW : SW_HIDE);
+    ShowWindow(panel->regenerate, animated ? SW_SHOW : SW_HIDE);
     for (int i = 0; i < 4; i++)
     {
-        ShowWindow(panel->slider_label[i], custom ? SW_HIDE : SW_SHOW);
-        ShowWindow(panel->value[i], custom ? SW_HIDE : SW_SHOW);
-        ShowWindow(panel->slider[i], custom ? SW_HIDE : SW_SHOW);
+        bool motion_control = i == 0 || i == 3;
+        bool visible = animated && (advanced == motion_control);
+        HWND slider[] = { panel->slider_label[i], panel->value[i], panel->slider[i] };
+        show_controls(slider, ARRAYSIZE(slider), visible);
     }
-    ShowWindow(panel->design_label, custom ? SW_SHOW : SW_HIDE);
 
-    MoveWindow(panel->heading, x, 24, form_width - 158, 32, TRUE);
-    MoveWindow(panel->preview_toggle, right - 148, 10, 148, 24, TRUE);
-    MoveWindow(panel->static_toggle, right - 148, 36, 148, 24, TRUE);
-    ShowWindow(panel->theme_label, forest ? SW_SHOW : SW_HIDE);
-    ShowWindow(panel->theme_combo, forest ? SW_SHOW : SW_HIDE);
-    ShowWindow(panel->seasonal, forest ? SW_SHOW : SW_HIDE);
-    ShowWindow(panel->cycle_label, forest ? SW_SHOW : SW_HIDE);
-    ShowWindow(panel->season_combo, forest ? SW_SHOW : SW_HIDE);
-
-    int y = 68;
-    move_combo(panel->scene_label, panel->scene_combo, x, y, form_width - 114);
-    RECT scene_field;
-    GetWindowRect(panel->scene_combo, &scene_field);
-    MoveWindow(panel->library, right - 104, y + 24, 104,
-               scene_field.bottom - scene_field.top, TRUE);
-    y += 54 + gap;
-    if (forest)
+    MoveWindow(panel->appearance_tab, x, 18, half, 38, TRUE);
+    MoveWindow(panel->advanced_tab, second, 18, right - second, 38, TRUE);
+    int y = 76;
+    int footer_y = height - 58;
+    if (advanced)
     {
-        move_combo(panel->theme_label, panel->theme_combo, x, y, form_width);
-        y += 54 + gap;
-    }
-    if (custom)
-    {
-        MoveWindow(panel->design_label, x, y + 8, form_width, 62, TRUE);
-        y += 84;
+        if (animated)
+        {
+            int content_height = forest ? 328 : 270;
+            int gap = min_int(28, max_int(4, (footer_y - y - content_height) / (forest ? 8 : 6)));
+            move_combo(panel->density_label, panel->density_combo, x, y, form_width);
+            y += 54 + gap;
+            move_combo(panel->fps_label, panel->fps_combo, x, y, half);
+            move_combo(panel->partial_label, panel->partial_combo, second, y, right - second);
+            y += 54 + gap;
+            move_slider(panel, 0, x, y, form_width);
+            y += 51 + gap;
+            move_slider(panel, 3, x, y, form_width);
+            y += 51 + gap;
+            if (forest)
+            {
+                MoveWindow(panel->seasonal, x, y, form_width, 28, TRUE);
+                y += 28 + gap;
+                move_inline_combo(panel->cycle_label, panel->season_combo, x, y, form_width);
+                y += 30 + gap;
+            }
+            move_inline_combo(panel->seed_label, panel->seed_combo, x, y, form_width);
+            y += 30 + gap;
+        }
+        move_inline_combo(panel->renderer_label, panel->renderer_combo, x, y, form_width);
     }
     else
     {
-        move_combo(panel->density_label, panel->density_combo, x, y, form_width);
+        int content_height = forest ? 266 : 212;
+        int gap = min_int(36, max_int(8, (footer_y - y - content_height) / (forest ? 6 : 5)));
+        move_combo(panel->scene_label, panel->scene_combo, x, y, form_width - 114);
+        MoveWindow(panel->library, right - 104, y + 24, 104, 30, TRUE);
         y += 54 + gap;
-        move_combo(panel->fps_label, panel->fps_combo, x, y, half);
-        move_combo(panel->partial_label, panel->partial_combo, second, y, right - second);
-        y += 54 + gap;
-        for (int i = 0; i < (int)ARRAYSIZE(panel->slider); i++)
-        {
-            MoveWindow(panel->slider_label[i], x, y, form_width - 80, 24, TRUE);
-            MoveWindow(panel->value[i], right - 70, y, 70, 24, TRUE);
-            MoveWindow(panel->slider[i], x - 8, y + 24, form_width + 16, 27, TRUE);
-            y += 51 + gap;
-        }
         if (forest)
         {
-            MoveWindow(panel->seasonal, x, y, form_width, 28, TRUE);
-            y += 28 + gap;
-            move_inline_combo(panel->cycle_label, panel->season_combo, x, y, form_width);
-            y += 30 + gap;
+            move_combo(panel->theme_label, panel->theme_combo, x, y, form_width);
+            y += 54 + gap;
         }
+        if (custom)
+        {
+            MoveWindow(panel->design_label, x, y, form_width, 54, TRUE);
+            y += 54 + gap;
+        }
+        else
+        {
+            move_slider(panel, 2, x, y, form_width);
+            y += 51 + gap;
+            move_slider(panel, 1, x, y, form_width);
+            y += 51 + gap;
+        }
+        MoveWindow(panel->preview_toggle, x, y, half, 28, TRUE);
+        MoveWindow(panel->static_toggle, second, y, right - second, 28, TRUE);
+        y += 28 + gap;
+        MoveWindow(panel->startup, x, y, form_width, 28, TRUE);
     }
-    if (custom)
-    {
-        y = 206;
-    }
-    MoveWindow(panel->startup, x, y, form_width, 28, TRUE);
-    y += 28 + gap;
-    if (!custom)
-    {
-        move_inline_combo(panel->seed_label, panel->seed_combo, x, y, form_width);
-        y += 34 + gap;
-    }
-    move_inline_combo(panel->renderer_label, panel->renderer_combo, x, y, form_width);
 
-    int footer_y = height - 58;
     if (preview)
     {
         int preview_x = right + 32;
@@ -646,16 +675,33 @@ void panel_sync(Panel *panel)
     Settings *s = panel->settings;
     resize_mode(panel);
     bool custom = s->scene == SCENE_DESIGN;
-    if (custom)
+    SendMessageW(panel->scene_combo, CB_RESETCONTENT, 0, 0);
+    for (int i = 0; i < SCENE_COUNT; i++)
     {
-        SendMessageW(panel->scene_combo, CB_DELETESTRING, SCENE_DESIGN, 0);
-        SendMessageW(panel->scene_combo, CB_ADDSTRING, 0, (LPARAM)s->design);
+        if (!settings_scene_visible(s, i) && !(custom && i == SCENE_DESIGN))
+        {
+            continue;
+        }
+        const WCHAR *name = scene_name(i);
+        if (i == SCENE_DESIGN)
+        {
+            name = s->design[0] ? s->design : L"No scene";
+        }
+        LRESULT row = SendMessageW(panel->scene_combo, CB_ADDSTRING, 0, (LPARAM)name);
+        if (row >= 0)
+        {
+            SendMessageW(panel->scene_combo, CB_SETITEMDATA, row, i);
+            if (i == s->scene)
+            {
+                SendMessageW(panel->scene_combo, CB_SETCURSEL, row, 0);
+            }
+        }
     }
-    else if (SendMessageW(panel->scene_combo, CB_GETCOUNT, 0, 0) > SCENE_DESIGN)
-    {
-        SendMessageW(panel->scene_combo, CB_DELETESTRING, SCENE_DESIGN, 0);
-    }
-    SendMessageW(panel->scene_combo, CB_SETCURSEL, s->scene, 0);
+    EnableWindow(panel->scene_combo,
+                 !custom || SendMessageW(panel->scene_combo, CB_GETCOUNT, 0, 0) > 1);
+    SetWindowTextW(panel->design_label, s->design[0] ?
+                   L"Static design\nOpen Designs to edit or choose another." :
+                   L"Open Designs to restore a scene or add your own.");
     EnableWindow(panel->regenerate, !custom);
     EnableWindow(panel->seed_combo, !custom);
     EnableWindow(panel->static_toggle, !custom);
@@ -696,14 +742,14 @@ void panel_sync(Panel *panel)
         set_percent(panel, i, *slider_setting(s, i));
     }
     WCHAR name[128];
-    swprintf(name, 128, L"%ls  |  Live preview", custom ? s->design : scene_name(s->scene));
+    swprintf(name, 128, L"%ls  |  Live preview", custom && s->design[0] ? s->design : scene_name(s->scene));
     SetWindowTextW(panel->preview_label, name);
-    static const WCHAR *motion[] = { L"Wind strength", L"Spiral motion", L"Wave motion",
-                                     L"Rain speed",    L"Cloud drift",   L"Lava and ember flow",
-                                     L"Ribbon motion", L"Wind strength", L"Wind strength",
-                                     L"Wind strength", L"Wind strength" };
-    SetWindowTextW(panel->slider_label[0], motion[s->scene]);
-    sync_history(panel);
+    SetWindowTextW(panel->slider_label[0],
+                   s->scene == SCENE_GALAXY ? L"Spiral motion" : L"Wind strength");
+    if (!custom)
+    {
+        sync_history(panel);
+    }
     RECT client;
     GetClientRect(panel->window, &client);
     layout(panel, client.right, client.bottom);
@@ -723,7 +769,8 @@ static void change_combo(Panel *panel, int id, HWND control)
             }
             return;
         case CONTROL_SCENE:
-            if (choice >= 0 && choice < SCENE_DESIGN)
+            choice = (int)SendMessageW(control, CB_GETITEMDATA, choice, 0);
+            if (settings_scene_visible(s, choice))
             {
                 settings_select_scene(s, choice);
                 panel->rebuild = true;
@@ -777,6 +824,8 @@ static void draw_control(Panel *panel, const DRAWITEMSTRUCT *item)
     RECT rect = item->rcItem;
     bool selected = (item->itemState & ODS_SELECTED) != 0;
     bool done = item->CtlID == CONTROL_DONE;
+    bool tab = item->CtlID == CONTROL_APPEARANCE || item->CtlID == CONTROL_ADVANCED;
+    bool active = tab && (panel->advanced == (item->CtlID == CONTROL_ADVANCED));
     HBRUSH fill = done ? panel->accent : (selected ? panel->track : panel->surface);
     FillRect(dc, &rect, fill);
     SetBkMode(dc, TRANSPARENT);
@@ -803,6 +852,13 @@ static void draw_control(Panel *panel, const DRAWITEMSTRUCT *item)
     }
     else if (item->CtlType == ODT_BUTTON)
     {
+        if (active)
+        {
+            SetTextColor(dc, RGB(255, 215, 136));
+            RECT underline = rect;
+            underline.top = underline.bottom - 3;
+            FillRect(dc, &underline, panel->accent);
+        }
         GetWindowTextW(item->hwndItem, text, 128);
         if (item->itemState & ODS_DISABLED)
         {
@@ -909,7 +965,7 @@ static void preset_dialog(Panel *panel, bool save)
         }
         else
         {
-            MessageBoxW(panel->window, L"This file does not contain a valid AsciiWisp preset.",
+            MessageBoxW(panel->window, L"Check the preset and make sure its scene is available in Designs.",
                         L"AsciiWisp", MB_ICONWARNING);
         }
     }
@@ -1036,6 +1092,17 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
             {
                 switch (id)
                 {
+                    case CONTROL_APPEARANCE:
+                    case CONTROL_ADVANCED:
+                    {
+                        panel->advanced = id == CONTROL_ADVANCED;
+                        RECT client;
+                        GetClientRect(hwnd, &client);
+                        layout(panel, client.right, client.bottom);
+                        InvalidateRect(panel->appearance_tab, NULL, FALSE);
+                        InvalidateRect(panel->advanced_tab, NULL, FALSE);
+                        return 0;
+                    }
                     case CONTROL_SEASONAL:
                         panel->settings->seasonal =
                             SendMessageW((HWND)lp, BM_GETCHECK, 0, 0) == BST_CHECKED;
@@ -1124,7 +1191,6 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     panel->accent = CreateSolidBrush(RGB(231, 182, 88));
     panel->track = CreateSolidBrush(RGB(62, 68, 79));
     panel->font = panel_font(-17, FW_NORMAL);
-    panel->title_font = panel_font(-25, FW_SEMIBOLD);
     WNDCLASSEXW cls = { 0 };
     cls.cbSize = sizeof cls;
     cls.lpfnWndProc = panel_proc;
@@ -1164,16 +1230,11 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     }
     BOOL dark = TRUE;
     DwmSetWindowAttribute(panel->window, 20, &dark, sizeof dark);
-    panel->heading = label(panel, L"Appearance", 24, 24, 171, 32);
-    SendMessageW(panel->heading, WM_SETFONT, (WPARAM)panel->title_font, TRUE);
+    panel->appearance_tab = button(panel, L"Appearance", 24, 18, 156, 38, CONTROL_APPEARANCE);
+    panel->advanced_tab = button(panel, L"Advanced", 200, 18, 156, 38, CONTROL_ADVANCED);
     panel->preview_toggle = checkbox(panel, L"Live preview", 202, 10, 148, 24, CONTROL_PREVIEW);
     panel->static_toggle = checkbox(panel, L"Static mode", 202, 36, 148, 24, CONTROL_STATIC);
     panel->preview_label = label(panel, L"Live preview", 382, 36, 744, 24);
-    const WCHAR *scenes[SCENE_COUNT];
-    for (int i = 0; i < SCENE_COUNT; i++)
-    {
-        scenes[i] = scene_name(i);
-    }
     const WCHAR *themes[] = { L"Autumn gold", L"Emerald", L"Moonlight" };
     const WCHAR *density[SETTINGS_DENSITY_COUNT];
     for (int i = 0; i < SETTINGS_DENSITY_COUNT; i++)
@@ -1188,7 +1249,7 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     panel->scene_label = label(panel, L"Scene", 24, 68, 326, 20);
     panel->design_label = label(panel, L"Static design\nOpen Designs to edit or choose another.",
                                 24, 130, 326, 62);
-    panel->scene_combo = combo(panel, 24, 93, 212, CONTROL_SCENE, scenes, SCENE_DESIGN);
+    panel->scene_combo = combo(panel, 24, 93, 212, CONTROL_SCENE, NULL, 0);
     panel->library = button(panel, L"Designs...", 246, 93, 104, 30, CONTROL_LIBRARY);
     panel->theme_label = label(panel, L"Forest palette", 24, 132, 326, 20);
     panel->theme_combo = combo(panel, 24, 157, 326, CONTROL_THEME, themes, 3);
@@ -1268,7 +1329,7 @@ void panel_close(Panel *panel)
     {
         DestroyWindow(panel->window);
     }
-    HGDIOBJ objects[] = { panel->title_font, panel->font,   panel->background,
+    HGDIOBJ objects[] = { panel->font, panel->background,
                           panel->surface,    panel->accent, panel->track };
     for (size_t i = 0; i < ARRAYSIZE(objects); i++)
     {

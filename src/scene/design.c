@@ -273,6 +273,11 @@ static bool draw_text(Scene *scene, const WCHAR *text)
 bool design_create(Scene *scene, const Settings *settings, int width, int height)
 {
     *scene = (Scene){ .scene_id = SCENE_DESIGN, .width = width, .height = height };
+    // An empty library displays a stationary black background until a design is selected.
+    if (!settings->design[0])
+    {
+        return true;
+    }
     WCHAR path[MAX_PATH];
     if (!design_path(settings->design, path))
     {

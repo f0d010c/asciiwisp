@@ -4,13 +4,31 @@
 #include <stdlib.h>
 #include <string.h>
 
+// Keep file and command-line IDs stable when the visible scene order changes.
+static const int file_ids[SCENE_COUNT] = { 0, 1, 7, 9, 10 };
+
+int scene_file_id(int scene)
+{
+    return file_ids[scene];
+}
+
+int scene_from_file_id(int id)
+{
+    for (int i = 0; i < SCENE_COUNT; i++)
+    {
+        if (file_ids[i] == id)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
 const wchar_t *scene_name(int id)
 {
-    static const wchar_t *const names[SCENE_COUNT] = { L"Whispering grove", L"Spiral night",
-                                                       L"Tempest sea",      L"Midnight metropolis",
-                                                       L"Veil nebula",      L"Ember caldera",
-                                                       L"Polar lights",     L"Sakura bloom",
-                                                       L"Golden ginkgo", L"Yggdrasil", L"Custom design" };
+    static const wchar_t *const names[SCENE_COUNT] = {
+        L"Whispering grove", L"Spiral night", L"Sakura bloom", L"Silverwood", L"Custom design"
+    };
     return names[id >= 0 && id < SCENE_COUNT ? id : SCENE_FOREST];
 }
 
@@ -255,7 +273,7 @@ static void generate_tree(Tree *tree, uint32_t seed, bool sakura)
     }
 }
 
-static float distance_branch(float x, float y, const Branch *b, float *edge, bool signed_distance)
+static float distance_branch(float x, float y, const Branch *b, float *edge)
 {
     float dx = b->bx - b->ax, dy = b->by - b->ay, s = dx * dx + dy * dy;
     if (s < 1e-8f)
@@ -267,10 +285,6 @@ static float distance_branch(float x, float y, const Branch *b, float *edge, boo
     float ox = x - (b->ax + dx * t), oy = y - (b->ay + dy * t);
     *edge = ox / (r + 0.0001f);
     float distance = sqrtf(ox * ox + oy * oy);
-    if (signed_distance)
-    {
-        return r - distance;
-    }
     return 1 - distance / (r + 0.0001f);
 }
 
@@ -342,89 +356,11 @@ static float distant_canopy(float x, float y, uint32_t seed)
     return silhouette;
 }
 
-// Distances are measured in screen heights, with the origin at the roots.
-static void generate_ginkgo(Tree *tree, uint32_t seed)
-{
-    memset(tree, 0, sizeof *tree);
-    tree->rng = seed;
-    const Branch limbs[] = {
-        { 0, -.025f, -.012f, .15f, .058f, .036f },
-        { -.012f, .15f, .004f, .25f, .036f, .034f },
-        { .004f, .25f, -.025f, .40f, .034f, .019f },
-        { -.025f, .40f, .006f, .59f, .019f, .008f },
-        { .006f, .59f, -.02f, .70f, .008f, .003f },
-        { .004f, .25f, .11f, .38f, .025f, .013f },
-        { .11f, .38f, .19f, .57f, .013f, .005f },
-        { .11f, .38f, .31f, .45f, .013f, .006f },
-        { .31f, .45f, .49f, .46f, .006f, .002f },
-        { .31f, .45f, .39f, .56f, .006f, .003f },
-        { .004f, .25f, -.14f, .36f, .023f, .014f },
-        { -.14f, .36f, -.24f, .52f, .014f, .006f },
-        { -.24f, .52f, -.17f, .64f, .006f, .003f },
-        { -.14f, .36f, -.36f, .41f, .013f, .006f },
-        { -.36f, .41f, -.52f, .44f, .006f, .002f },
-        { -.36f, .41f, -.41f, .54f, .006f, .003f },
-        { -.025f, .40f, .07f, .49f, .012f, .006f },
-        { .07f, .49f, .10f, .66f, .006f, .003f },
-        { -.025f, .40f, -.12f, .53f, .012f, .004f },
-        { -.012f, .15f, .18f, .30f, .013f, .006f },
-        { .18f, .30f, .36f, .35f, .006f, .002f },
-        { -.012f, .15f, -.23f, .32f, .013f, .005f },
-        { -.23f, .32f, -.43f, .32f, .005f, .002f },
-    };
-    for (size_t i = 0; i < sizeof limbs / sizeof limbs[0]; i++)
-    {
-        Branch limb = limbs[i];
-        limb.ax += .025f * (scene_noise(limb.ax * 9, limb.ay * 9, seed) - .5f);
-        limb.bx += .025f * (scene_noise(limb.bx * 9, limb.by * 9, seed) - .5f);
-        tree->branches[tree->bn++] = limb;
-        if (limb.rb <= .006f)
-        {
-            float direction = limb.bx < 0 ? -1.0f : 1.0f;
-            twig(tree, limb.bx, limb.by, direction * between(&tree->rng, .3f, 1.2f),
-                 .055f, limb.rb, 1);
-        }
-    }
-
-    // Overlapping fans of foliage leave openings along the main forks.
-    const Cluster fans[] = {
-        { -.47f, .39f, .13f, .105f, .4f }, { -.36f, .46f, .15f, .125f, .6f },
-        { -.22f, .55f, .14f, .13f, .5f }, { -.11f, .63f, .13f, .10f, .7f },
-        { .01f, .69f, .10f, .085f, .8f }, { .15f, .62f, .13f, .11f, .6f },
-        { .29f, .54f, .15f, .13f, .5f }, { .43f, .44f, .13f, .13f, .6f },
-        { .51f, .37f, .10f, .10f, .4f }, { .33f, .35f, .16f, .09f, .3f },
-        { -.33f, .34f, .17f, .085f, .3f }, { -.12f, .45f, .11f, .11f, .4f },
-        { .12f, .46f, .12f, .11f, .4f }, { .01f, .55f, .10f, .12f, .5f },
-    };
-    for (size_t i = 0; i < sizeof fans / sizeof fans[0]; i++)
-    {
-        Cluster fan = fans[i];
-        fan.x += between(&tree->rng, -.024f, .024f);
-        fan.y += between(&tree->rng, -.025f, .025f);
-        tree->clusters[tree->cn++] = fan;
-    }
-}
-
-static void ginkgo_gold(float light, float *red, float *green, float *blue)
-{
-    *red = scene_mix(.54f, 1, light);
-    *green = scene_mix(.33f, .92f, light);
-    *blue = scene_mix(.10f, .67f, light);
-}
-
 static bool make_forest(Scene *scene, uint32_t seed)
 {
     bool sakura = scene->scene_id == SCENE_SAKURA;
     Tree tree;
-    bool ginkgo = scene->scene_id == SCENE_GINKGO;
-    if (ginkgo)
-    {
-        generate_ginkgo(&tree, seed);
-    }
-    else
-    {
-        generate_tree(&tree, seed, sakura);
-    }
+    generate_tree(&tree, seed, sakura);
     int cols = (scene->width + scene->cell_width - 1) / scene->cell_width,
         rows = (scene->height + scene->cell_height - 1) / scene->cell_height;
     float h = (float)scene->height, bx = (float)scene->width * .5f, by = h * 0.875f;
@@ -460,14 +396,14 @@ static bool make_forest(Scene *scene, uint32_t seed)
                 for (int i = 0; i < tree.bn; i++)
                 {
                     Branch *b = &tree.branches[i];
-                    float margin = ginkgo ? b->ra + .025f : b->ra;
+                    float margin = b->ra;
                     if (x < fminf(b->ax, b->bx) - margin || x > fmaxf(b->ax, b->bx) + margin ||
                         y < fminf(b->ay, b->by) - margin || y > fmaxf(b->ay, b->by) + margin)
                     {
                         continue;
                     }
                     float e = 0;
-                    float d = distance_branch(x, y, b, &e, ginkgo);
+                    float d = distance_branch(x, y, b, &e);
                     if (d > bc)
                     {
                         bc = d;
@@ -479,13 +415,6 @@ static bool make_forest(Scene *scene, uint32_t seed)
             cov += (tex - .44f) * .42f + (scene_noise(x * 63, y * 53, seed + 21) - .5f) * .15f;
             bool foliage = cov > 0 && q < scene_clamp(.44f + cov * .88f, .35f, .97f);
             bool branch = bc > 0 && (bc > .17f || q > .22f);
-            if (ginkgo)
-            {
-                float patch = scene_noise(x * 12, y * 14, seed + 31);
-                float density = scene_clamp(.52f + cov * .72f + (patch - .5f) * .5f, 0, .98f);
-                foliage = cov > -.04f && q < density && bc < -.005f;
-                branch = bc > 0;
-            }
             if (branch && (!foliage || bc > .51f || q > .78f))
             {
                 float shade =
@@ -496,12 +425,6 @@ static bool make_forest(Scene *scene, uint32_t seed)
                 g.green = shade * (sakura ? .62f : .69f);
                 g.blue = shade * (sakura ? .61f : .46f);
                 g.alpha = .82f;
-                if (ginkgo)
-                {
-                    g.red = .48f * shade;
-                    g.green = .38f * shade;
-                    g.blue = .31f * shade;
-                }
                 g.kind = 1;
             }
             else if (foliage)
@@ -514,21 +437,12 @@ static bool make_forest(Scene *scene, uint32_t seed)
                     leaves[scene_hash(col, row, seed + 9) % (sizeof leaves - 1)];
                 g.alpha = scene_mix(.47f, .98f, scene_clamp(cov * 1.8f + q * .44f, 0, 1));
                 g.kind = 2;
-                if (ginkgo)
-                {
-                    ginkgo_gold(bright, &g.red, &g.green, &g.blue);
-                    g.kind = 18;
-                }
             }
             else
             {
                 float hill = terrain(x);
-                float distant = ginkgo ? 0 : distant_canopy(x, y, seed + 101u);
+                float distant = distant_canopy(x, y, seed + 101u);
                 float ground_density = .24f * expf((y - hill) * 15);
-                if (ginkgo && fabsf(x) < .68f)
-                {
-                    ground_density += .37f * expf(-fabsf(y - hill) * 28);
-                }
                 if (y < hill && y > hill - .105f && r < ground_density)
                 {
                     float close = scene_clamp(1 + (y - hill) * 10, 0, 1);
@@ -538,12 +452,6 @@ static bool make_forest(Scene *scene, uint32_t seed)
                     g.green = g.red * .61f;
                     g.blue = g.red * .30f;
                     g.alpha = .66f;
-                    if (ginkgo && fabsf(x) < .57f)
-                    {
-                        g.red *= 2.1f;
-                        g.green *= 2.1f;
-                        g.blue *= 2.4f;
-                    }
                     if (sakura && q > .66f && fabsf(x) < .48f)
                     {
                         g.glyph = (float)(unsigned char)".+*o"[scene_hash(col, row, seed + 19) % 4];
@@ -581,21 +489,6 @@ static bool make_forest(Scene *scene, uint32_t seed)
                     g.blue = b;
                     g.alpha = .58f;
                     g.kind = 3;
-                    if (ginkgo && q > .78f && cov < -.13f)
-                    {
-                        g.kind = 19;
-                        g.alpha = .85f;
-                    }
-                }
-            }
-            // A second, larger quad gives bright stars and leaves a soft falloff.
-            if (ginkgo && (g.kind == 19 || (g.kind == 18 && r > .73f)))
-            {
-                Glyph halo = g;
-                halo.kind = g.kind == 19 ? 20.0f : 21.0f;
-                if (!scene_append(scene, halo))
-                {
-                    return false;
                 }
             }
             if (g.glyph != 0 && !scene_append(scene, g))
@@ -619,7 +512,7 @@ static void reset_leaf(Scene *scene, Leaf *leaf, bool initial)
         for (int tries = 0; tries < 24; tries++)
         {
             const Glyph *g = &scene->glyphs[next_random(r) % scene->count];
-            if (g->kind == 2 || g->kind == 18)
+            if (g->kind == 2)
             {
                 leaf->x = g->x;
                 leaf->y = g->y;
@@ -646,10 +539,6 @@ static void reset_leaf(Scene *scene, Leaf *leaf, bool initial)
     leaf->settled = false;
     leaf->rest_duration = between(r, 15, 38);
     palette(scene->theme, sakura, between(r, .48f, .96f), &leaf->red, &leaf->green, &leaf->blue);
-    if (scene->scene_id == SCENE_GINKGO)
-    {
-        ginkgo_gold(between(r, .5f, 1), &leaf->red, &leaf->green, &leaf->blue);
-    }
     leaf->glyph = (unsigned char)(sakura ? "*+o.:v," : "vx+oY.,")[next_random(r) % 7];
 }
 
@@ -676,16 +565,15 @@ bool scene_create(Scene *scene, int width, int height, int cell_width, int cell_
     scene->random_state = seed ? seed : 1234567;
     scene->theme = theme;
     scene->scene_id = scene_id;
-    bool tree_scene = scene_id == SCENE_FOREST || scene_id == SCENE_SAKURA ||
-                      scene_id == SCENE_GINKGO;
+    bool tree_scene = scene_id == SCENE_FOREST || scene_id == SCENE_SAKURA;
     bool generated;
-    if (scene_id == SCENE_YGGDRASIL)
+    if (scene_id == SCENE_SILVERWOOD)
     {
-        generated = make_yggdrasil(scene, seed);
+        generated = make_silverwood(scene, seed);
     }
     else
     {
-        generated = tree_scene ? make_forest(scene, seed) : environment_create(scene, seed);
+        generated = tree_scene ? make_forest(scene, seed) : make_spiral(scene, seed);
     }
     if (!generated)
     {

@@ -18,7 +18,8 @@ enum
     FIT_IMAGE,
     APPLY_DESIGN,
     PHOTO,
-    ART_LABEL
+    ART_LABEL,
+    BUILTIN_BASE
 };
 
 typedef struct
@@ -249,7 +250,7 @@ static void remove_design(Library *library)
         settings->design[0] = 0;
         if (settings->scene == SCENE_DESIGN)
         {
-            settings_select_scene(settings, SCENE_FOREST);
+            settings_select_scene(settings, settings_fallback_scene(settings));
             library->panel->rebuild = true;
         }
         library->panel->changed = true;
@@ -303,9 +304,21 @@ static void create_controls(Library *library)
     SendMessageW(editor, EM_SETLIMITTEXT, 32768, 0);
     control(library, L"BUTTON", L"Fit entire image", WS_TABSTOP | BS_AUTOCHECKBOX, 246, 358, 300,
             34, FIT_IMAGE);
-    control(library, L"BUTTON", L"Cancel", WS_TABSTOP | BS_OWNERDRAW, 462, 404, 108, 34, IDCANCEL);
+    control(library, L"BUTTON", L"Close", WS_TABSTOP | BS_OWNERDRAW, 462, 404, 108, 34, IDCANCEL);
     control(library, L"BUTTON", L"Save and apply", WS_TABSTOP | BS_OWNERDRAW, 580, 404, 160, 34,
             APPLY_DESIGN);
+    control(library, L"STATIC", L"Built-in scenes", 0, 20, 458, 150, 26, 0);
+    control(library, L"STATIC", L"Uncheck a scene to remove it from the picker and tray.",
+            0, 190, 458, 550, 26, 0);
+    for (int i = 0; i < SCENE_DESIGN; i++)
+    {
+        HWND toggle = control(library, L"BUTTON", scene_name(i), WS_TABSTOP | BS_AUTOCHECKBOX,
+                              20 + i * 184, 490, 180, 28, BUILTIN_BASE + i);
+        style_checkbox(library->panel, toggle);
+        CheckDlgButton(dialog, BUILTIN_BASE + i,
+                       settings_scene_visible(library->panel->settings, i) ? BST_CHECKED
+                                                                           : BST_UNCHECKED);
+    }
     list_designs(library);
     const WCHAR *name = library->panel->settings->design;
     WCHAR path[MAX_PATH];
@@ -325,7 +338,7 @@ static INT_PTR CALLBACK library_proc(HWND dialog, UINT message, WPARAM wp, LPARA
         library->dialog = dialog;
         SetWindowLongPtrW(dialog, DWLP_USER, lp);
         SetWindowTextW(dialog, L"AsciiWisp | Design library");
-        RECT bounds = { 0, 0, 760, 458 };
+        RECT bounds = { 0, 0, 760, 540 };
         AdjustWindowRect(&bounds, WS_CAPTION | WS_SYSMENU, FALSE);
         SetWindowPos(dialog, NULL, 0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top,
                      SWP_NOMOVE | SWP_NOZORDER);
@@ -414,6 +427,32 @@ static INT_PTR CALLBACK library_proc(HWND dialog, UINT message, WPARAM wp, LPARA
         return FALSE;
     }
     int id = LOWORD(wp);
+    if (id >= BUILTIN_BASE && id < BUILTIN_BASE + SCENE_DESIGN && HIWORD(wp) == BN_CLICKED)
+    {
+        Settings *settings = panel->settings;
+        int scene = id - BUILTIN_BASE;
+        unsigned bit = 1u << scene_file_id(scene);
+        if (IsDlgButtonChecked(dialog, id) == BST_CHECKED)
+        {
+            settings->hidden_scenes &= ~bit;
+            if (settings->scene == SCENE_DESIGN && !settings->design[0])
+            {
+                settings_select_scene(settings, scene);
+                panel->rebuild = true;
+            }
+        }
+        else
+        {
+            settings->hidden_scenes |= bit;
+            if (settings->scene == scene)
+            {
+                settings_select_scene(settings, settings_fallback_scene(settings));
+                panel->rebuild = true;
+            }
+        }
+        panel->changed = true;
+        return TRUE;
+    }
     if (id == LIST && HIWORD(wp) == LBN_SELCHANGE)
     {
         int index = (int)SendDlgItemMessageW(dialog, LIST, LB_GETCURSEL, 0, 0);
