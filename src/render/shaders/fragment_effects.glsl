@@ -15,10 +15,10 @@ vec4 shadeGlyph(vec2 uv, vec2 mask, vec4 color, float kind, float glow, float br
                      : kind == 15.0 ? 1.9
                      : kind > 1.5   ? 1.12
                                     : 0.42;
-    if (kind == 23.0)
-        strength = .4 + 1.8 * color.r;
-    if (kind == 24.0 || kind == 25.0)
+    if (kind == 25.0)
         strength = 2.4;
+    if (kind == 23.0 || kind == 24.0)
+        strength = .24 + color.a * .65;
     float halo = mask.g * glow * strength;
     if (kind == 18.0 || kind == 19.0)
     {

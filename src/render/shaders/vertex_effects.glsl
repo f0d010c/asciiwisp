@@ -116,7 +116,7 @@ void animateGlyph(
     }
     vec2 scale = cell * vec2(1.38, 1.35);
     if (kind == 23.0 || kind == 24.0)
-        scale *= 1.12;
+        scale *= 1.28;
     if (kind == 22.0)
         scale = cell;
     if (kind == 19.0)

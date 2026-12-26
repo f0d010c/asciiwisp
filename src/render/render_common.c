@@ -137,7 +137,7 @@ void renderer_clear_color(float color[4], int scene)
                                            { .008f, .009f, .021f },  { .018f, .008f, .010f },
                                            { .005f, .012f, .021f },  { .018f, .008f, .017f },
                                            { .003f, .003f, .005f },
-                                           { .008f, .016f, .035f }, { 0, 0, 0 } };
+                                           { 0, 0, 0 }, { 0, 0, 0 } };
     if (scene < 0 || scene >= SCENE_COUNT)
     {
         scene = SCENE_FOREST;
