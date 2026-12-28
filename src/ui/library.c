@@ -47,14 +47,6 @@ static bool discard(Library *library)
                        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
 }
 
-static bool supported(const WCHAR *name)
-{
-    const WCHAR *extension = wcsrchr(name, L'.');
-    return extension && (!_wcsicmp(extension, L".txt") || !_wcsicmp(extension, L".png") ||
-                         !_wcsicmp(extension, L".jpg") || !_wcsicmp(extension, L".jpeg") ||
-                         !_wcsicmp(extension, L".bmp"));
-}
-
 static void list_designs(Library *library)
 {
     WCHAR pattern[MAX_PATH];
@@ -72,7 +64,7 @@ static void list_designs(Library *library)
     do
     {
         if (!(entry.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
-            wcslen(entry.cFileName) <= 100 && supported(entry.cFileName))
+            wcslen(entry.cFileName) <= 100 && design_supported(entry.cFileName))
         {
             SendDlgItemMessageW(library->dialog, LIST, LB_ADDSTRING, 0, (LPARAM)entry.cFileName);
         }
@@ -154,7 +146,7 @@ static void import_design(Library *library)
     dialog.lpstrFile = path;
     dialog.nMaxFile = MAX_PATH;
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
-    if (GetOpenFileNameW(&dialog) && supported(path) && discard(library))
+    if (GetOpenFileNameW(&dialog) && design_supported(path) && discard(library))
     {
         select_design(library, NULL, path);
     }

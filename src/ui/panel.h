@@ -8,6 +8,13 @@
 typedef struct
 {
     HWND window;
+    HWND gallery;
+    HWND back;
+    bool browsing;
+    bool favorites_only;
+    int gallery_scroll;
+    ULONGLONG tab_start;
+    HWND hovered_button;
     HWND host;
     HWND appearance_tab;
     HWND advanced_tab;
@@ -62,6 +69,8 @@ typedef struct
 
 bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance);
 void panel_sync(Panel *panel);
+void panel_browse(Panel *panel, bool browse);
+bool motion_enabled(void);
 void open_library(Panel *panel);
 void style_checkbox(Panel *panel, HWND window);
 void panel_close(Panel *panel);

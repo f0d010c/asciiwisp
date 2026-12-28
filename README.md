@@ -108,10 +108,10 @@ You can also select a renderer when launching from the command line.
 
 | Action | How |
 | --- | --- |
-| Open settings | Left-click the tray icon |
+| Open the library | Left-click the tray icon or launch AsciiWisp from Start |
 | Quick controls | Right-click the tray icon |
 | See the wallpaper in a window | Run with `--preview` |
-| Open settings from preview | Press F1 |
+| Open the library from preview | Press F1 |
 | Exit | Right-click the tray icon and select Exit wallpaper, or press Ctrl+Alt+Shift+G |
 
 The executable also supports these commands.
@@ -124,7 +124,9 @@ The executable also supports these commands.
 
 ## Customization
 
-The native dark settings panel applies changes live. Use the optional preview to see your adjustments in a separate window.
+The library shows built-in scenes, saved seed variations and imported designs. Click a thumbnail to apply it. Click its heart to add it to **Favorites**. Use the arrow keys to browse, **Enter** to apply and **F** to favorite.
+
+Select **Settings** to adjust the active wallpaper. Changes apply live, and the optional preview shows them alongside the controls.
 
 - **Appearance** — choose a scene, adjust brightness and glow, and toggle live preview, static mode or startup with Windows.
 - **Advanced** — adjust character density, motion, cursor influence, frame rates and the renderer. Revisit saved seeds here.
@@ -221,7 +223,7 @@ src/
   platform/  Windows desktop integration
   render/    GPU backends, shared rendering code and shaders
   scene/     Procedural environments and animation
-  ui/        Settings window and tray menu
+  ui/        Wallpaper library, settings and tray menu
 ```
 
 | Module | Responsibility |

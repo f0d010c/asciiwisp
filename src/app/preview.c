@@ -113,31 +113,6 @@ void preview_tick(Application *application, double now)
         }
         panel_sync(&application->panel);
     }
-    if (application->panel.close_requested)
-    {
-        preview_close(application);
-        if (application->settings_dirty)
-        {
-            settings_save(&application->settings);
-            application->settings_dirty = false;
-        }
-        return;
-    }
-    if (application->settings.show_preview && !application->panel_window)
-    {
-        if (!open_panel_surface(application))
-        {
-            application->settings.show_preview = false;
-            application->panel.changed = true;
-            panel_sync(&application->panel);
-            application_log("Could not create settings preview.");
-        }
-    }
-    else if (!application->settings.show_preview && application->panel_window)
-    {
-        destroy_panel_surface(application);
-        application_log("Live settings preview released.");
-    }
     if (application->panel.changed)
     {
         application->settings_dirty = true;
@@ -151,6 +126,32 @@ void preview_tick(Application *application, double now)
             application->panel_rebuild = true;
             application->panel.rebuild = false;
         }
+    }
+    if (application->panel.close_requested)
+    {
+        preview_close(application);
+        if (application->settings_dirty)
+        {
+            settings_save(&application->settings);
+            application->settings_dirty = false;
+        }
+        return;
+    }
+    bool show_preview = application->settings.show_preview && !application->panel.browsing;
+    if (show_preview && !application->panel_window)
+    {
+        if (!open_panel_surface(application))
+        {
+            application->settings.show_preview = false;
+            application->panel.changed = true;
+            panel_sync(&application->panel);
+            application_log("Could not create settings preview.");
+        }
+    }
+    else if (!show_preview && application->panel_window)
+    {
+        destroy_panel_surface(application);
+        application_log("Live settings preview released.");
     }
     if (application->settings_dirty && now - application->settings_changed >= .45)
     {

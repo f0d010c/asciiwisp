@@ -6,6 +6,14 @@
 #include <stdlib.h>
 #include <math.h>
 
+bool design_supported(const WCHAR *name)
+{
+    const WCHAR *extension = wcsrchr(name, L'.');
+    return extension && (!_wcsicmp(extension, L".txt") || !_wcsicmp(extension, L".png") ||
+                         !_wcsicmp(extension, L".jpg") || !_wcsicmp(extension, L".jpeg") ||
+                         !_wcsicmp(extension, L".bmp"));
+}
+
 bool design_folder(WCHAR folder[MAX_PATH])
 {
     settings_exe_dir(folder);
@@ -128,7 +136,7 @@ bool design_save(const WCHAR *path, const WCHAR *text)
     return false;
 }
 
-bool design_image(const WCHAR *path, Scene *scene)
+bool design_image_scaled(const WCHAR *path, Scene *scene, unsigned limit)
 {
     HRESULT status = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     bool initialized = SUCCEEDED(status);
@@ -140,6 +148,7 @@ bool design_image(const WCHAR *path, Scene *scene)
     IWICBitmapDecoder *decoder = NULL;
     IWICBitmapFrameDecode *frame = NULL;
     IWICFormatConverter *converter = NULL;
+    IWICBitmapScaler *scaler = NULL;
     UINT width = 0;
     UINT height = 0;
     status = CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER,
@@ -162,6 +171,18 @@ bool design_image(const WCHAR *path, Scene *scene)
     {
         status = E_INVALIDARG;
     }
+    if (SUCCEEDED(status) && limit && max(width, height) > limit)
+    {
+        double scale = (double)limit / max(width, height);
+        width = max(1, (UINT)(width * scale));
+        height = max(1, (UINT)(height * scale));
+        status = IWICImagingFactory_CreateBitmapScaler(factory, &scaler);
+        if (SUCCEEDED(status))
+        {
+            status = IWICBitmapScaler_Initialize(scaler, (IWICBitmapSource *)frame, width, height,
+                                                 WICBitmapInterpolationModeFant);
+        }
+    }
     if (SUCCEEDED(status))
     {
         status = IWICImagingFactory_CreateFormatConverter(factory, &converter);
@@ -169,7 +190,8 @@ bool design_image(const WCHAR *path, Scene *scene)
     if (SUCCEEDED(status))
     {
         status = IWICFormatConverter_Initialize(
-            converter, (IWICBitmapSource *)frame, &GUID_WICPixelFormat32bppRGBA,
+            converter, scaler ? (IWICBitmapSource *)scaler : (IWICBitmapSource *)frame,
+            &GUID_WICPixelFormat32bppRGBA,
             WICBitmapDitherTypeNone, NULL, 0, WICBitmapPaletteTypeCustom);
     }
     if (SUCCEEDED(status))
@@ -182,6 +204,10 @@ bool design_image(const WCHAR *path, Scene *scene)
     if (converter)
     {
         IWICFormatConverter_Release(converter);
+    }
+    if (scaler)
+    {
+        IWICBitmapScaler_Release(scaler);
     }
     if (frame)
     {
@@ -208,6 +234,11 @@ bool design_image(const WCHAR *path, Scene *scene)
     scene->image_width = (int)width;
     scene->image_height = (int)height;
     return true;
+}
+
+bool design_image(const WCHAR *path, Scene *scene)
+{
+    return design_image_scaled(path, scene, 0);
 }
 
 static bool draw_text(Scene *scene, const WCHAR *text)

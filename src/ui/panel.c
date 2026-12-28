@@ -1,4 +1,5 @@
 #include "panel.h"
+#include "gallery.h"
 #include "resource.h"
 #include <commctrl.h>
 #include <uxtheme.h>
@@ -28,16 +29,57 @@
 #define CONTROL_LIBRARY 2032
 #define CONTROL_APPEARANCE 2033
 #define CONTROL_ADVANCED 2034
+#define CONTROL_BACK 2035
+#define TAB_TIMER 2
 
 static const WCHAR *labels[] = { L"Wind strength", L"Glyph glow", L"Brightness",
                                  L"Cursor influence" };
 static const int partial_values[] = { 15, 30, 60, 90 };
 static const int season_values[] = { 5, 20, 60 };
 
+bool motion_enabled(void)
+{
+    BOOL enabled = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0);
+    return enabled != FALSE;
+}
+
+static void panel_motion(Panel *panel)
+{
+    panel->tab_start = motion_enabled() ? GetTickCount64() : 0;
+    if (panel->tab_start)
+    {
+        SetTimer(panel->window, TAB_TIMER, 16, NULL);
+    }
+    InvalidateRect(panel->appearance_tab, NULL, FALSE);
+    InvalidateRect(panel->advanced_tab, NULL, FALSE);
+}
+
 static LRESULT CALLBACK keyboard_proc(HWND window, UINT message, WPARAM wp, LPARAM lp,
                                       UINT_PTR id, DWORD_PTR data)
 {
     Panel *panel = (Panel *)data;
+    if (message == WM_KEYDOWN && wp == VK_ESCAPE &&
+        !SendMessageW(window, CB_GETDROPPEDSTATE, 0, 0))
+    {
+        panel_browse(panel, true);
+        return 0;
+    }
+    if (message == WM_MOUSEMOVE && (GetWindowLongPtrW(window, GWL_STYLE) & BS_TYPEMASK) == BS_OWNERDRAW)
+    {
+        if (panel->hovered_button != window)
+        {
+            TRACKMOUSEEVENT tracking = { sizeof tracking, TME_LEAVE, window, 0 };
+            TrackMouseEvent(&tracking);
+            panel->hovered_button = window;
+            InvalidateRect(window, NULL, FALSE);
+        }
+    }
+    if (message == WM_MOUSELEAVE && panel->hovered_button == window)
+    {
+        panel->hovered_button = NULL;
+        InvalidateRect(window, NULL, FALSE);
+    }
     if (message == WM_KEYDOWN && wp == VK_TAB)
     {
         WCHAR class_name[24];
@@ -363,7 +405,11 @@ enum
     OTHER_HEIGHT = 532,
     MIN_FOREST_HEIGHT = 540,
     MIN_OTHER_HEIGHT = 470,
-    MIN_PREVIEW_WIDTH = 960
+    MIN_PREVIEW_WIDTH = 960,
+    GALLERY_WIDTH = 886,
+    GALLERY_HEIGHT = 726,
+    MIN_GALLERY_WIDTH = 630,
+    MIN_GALLERY_HEIGHT = 410
 };
 
 static int min_int(int a, int b)
@@ -457,6 +503,14 @@ static void layout(Panel *panel, int width, int height)
     {
         return;
     }
+    if (panel->browsing)
+    {
+        if (panel->gallery)
+        {
+            MoveWindow(panel->gallery, 0, 0, width, height, TRUE);
+        }
+        return;
+    }
     bool forest = panel->settings->scene == SCENE_FOREST;
     bool preview = panel->settings->show_preview;
     int form_width = width - 2 * PANEL_MARGIN;
@@ -498,8 +552,10 @@ static void layout(Panel *panel, int width, int height)
         show_controls(slider, ARRAYSIZE(slider), visible);
     }
 
-    MoveWindow(panel->appearance_tab, x, 18, half, 38, TRUE);
-    MoveWindow(panel->advanced_tab, second, 18, right - second, 38, TRUE);
+    int tab_width = (form_width - 92) / 2;
+    MoveWindow(panel->back, x, 18, 74, 38, TRUE);
+    MoveWindow(panel->appearance_tab, x + 83, 18, tab_width, 38, TRUE);
+    MoveWindow(panel->advanced_tab, right - tab_width, 18, tab_width, 38, TRUE);
     int y = 76;
     int footer_y = height - 58;
     if (advanced)
@@ -604,6 +660,20 @@ static void layout(Panel *panel, int width, int height)
 // Keep separate dimensions for the compact and preview layouts.
 static void save_dimension(Panel *panel, const WCHAR *key, int number);
 
+static void resize_panel(Panel *panel, int width, int height)
+{
+    RECT rect = window_bounds(width, height);
+    RECT old;
+    GetWindowRect(panel->window, &old);
+    MONITORINFO info = { sizeof info };
+    GetMonitorInfoW(MonitorFromWindow(panel->window, MONITOR_DEFAULTTONEAREST), &info);
+    int w = min_int(rect.right - rect.left, info.rcWork.right - info.rcWork.left);
+    int h = min_int(rect.bottom - rect.top, info.rcWork.bottom - info.rcWork.top);
+    int x = max_int(info.rcWork.left, min_int(old.left, info.rcWork.right - w));
+    int y = max_int(info.rcWork.top, min_int(old.top, info.rcWork.bottom - h));
+    SetWindowPos(panel->window, NULL, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
 static void resize_mode(Panel *panel)
 {
     int layout_id = panel_layout_id(panel->settings->scene);
@@ -654,16 +724,7 @@ static void resize_mode(Panel *panel)
     }
     width = max_int(width, preview ? MIN_PREVIEW_WIDTH : COMPACT_WIDTH);
     height = max_int(height, minimum_height(layout_id));
-    RECT rect = window_bounds(width, height);
-    RECT old;
-    GetWindowRect(panel->window, &old);
-    MONITORINFO info = { sizeof info };
-    GetMonitorInfoW(MonitorFromWindow(panel->window, MONITOR_DEFAULTTONEAREST), &info);
-    int w = min_int(rect.right - rect.left, info.rcWork.right - info.rcWork.left);
-    int h = min_int(rect.bottom - rect.top, info.rcWork.bottom - info.rcWork.top);
-    int x = max_int(info.rcWork.left, min_int(old.left, info.rcWork.right - w));
-    int y = max_int(info.rcWork.top, min_int(old.top, info.rcWork.bottom - h));
-    SetWindowPos(panel->window, NULL, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    resize_panel(panel, width, height);
 }
 
 void panel_sync(Panel *panel)
@@ -673,6 +734,11 @@ void panel_sync(Panel *panel)
         return;
     }
     Settings *s = panel->settings;
+    if (panel->browsing)
+    {
+        gallery_refresh(panel->gallery);
+        return;
+    }
     resize_mode(panel);
     bool custom = s->scene == SCENE_DESIGN;
     SendMessageW(panel->scene_combo, CB_RESETCONTENT, 0, 0);
@@ -826,7 +892,8 @@ static void draw_control(Panel *panel, const DRAWITEMSTRUCT *item)
     bool done = item->CtlID == CONTROL_DONE;
     bool tab = item->CtlID == CONTROL_APPEARANCE || item->CtlID == CONTROL_ADVANCED;
     bool active = tab && (panel->advanced == (item->CtlID == CONTROL_ADVANCED));
-    HBRUSH fill = done ? panel->accent : (selected ? panel->track : panel->surface);
+    bool hovered = item->hwndItem == panel->hovered_button;
+    HBRUSH fill = done ? panel->accent : (selected || hovered ? panel->track : panel->surface);
     FillRect(dc, &rect, fill);
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, done ? RGB(24, 22, 18) : RGB(227, 230, 236));
@@ -857,12 +924,25 @@ static void draw_control(Panel *panel, const DRAWITEMSTRUCT *item)
             SetTextColor(dc, RGB(255, 215, 136));
             RECT underline = rect;
             underline.top = underline.bottom - 3;
+            if (panel->tab_start)
+            {
+                float t = (float)(GetTickCount64() - panel->tab_start) / 160;
+                int inset = (int)((rect.right - rect.left) * .5f * (1 - t) * (1 - t));
+                if (t < 1)
+                {
+                    InflateRect(&underline, -inset, 0);
+                }
+            }
             FillRect(dc, &underline, panel->accent);
         }
         GetWindowTextW(item->hwndItem, text, 128);
         if (item->itemState & ODS_DISABLED)
         {
             SetTextColor(dc, RGB(128, 136, 148));
+        }
+        if (selected)
+        {
+            OffsetRect(&rect, 0, 1);
         }
         DrawTextW(dc, text, -1, &rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
@@ -1014,13 +1094,32 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
         case WM_GETMINMAXINFO:
         {
             MINMAXINFO *mi = (MINMAXINFO *)lp;
-            RECT minimum = window_bounds(
+            RECT minimum = panel->browsing ? window_bounds(MIN_GALLERY_WIDTH, MIN_GALLERY_HEIGHT) :
+                           window_bounds(
                 panel->settings->show_preview ? MIN_PREVIEW_WIDTH : COMPACT_WIDTH,
                 minimum_height(panel_layout_id(panel->settings->scene)));
             mi->ptMinTrackSize.x = minimum.right - minimum.left;
             mi->ptMinTrackSize.y = minimum.bottom - minimum.top;
             return 0;
         }
+        case WM_TIMER:
+            if (wp == TAB_TIMER)
+            {
+                if (GetTickCount64() - panel->tab_start >= 160)
+                {
+                    KillTimer(hwnd, TAB_TIMER);
+                    panel->tab_start = 0;
+                }
+                InvalidateRect(panel->appearance_tab, NULL, FALSE);
+                InvalidateRect(panel->advanced_tab, NULL, FALSE);
+            }
+            return 0;
+        case WM_SETFOCUS:
+            if (panel->browsing && panel->gallery)
+            {
+                SetFocus(panel->gallery);
+            }
+            return 0;
         case WM_SIZE:
             if (wp != SIZE_MINIMIZED)
             {
@@ -1092,6 +1191,9 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
             {
                 switch (id)
                 {
+                    case CONTROL_BACK:
+                        panel_browse(panel, true);
+                        return 0;
                     case CONTROL_APPEARANCE:
                     case CONTROL_ADVANCED:
                     {
@@ -1099,8 +1201,7 @@ static LRESULT CALLBACK panel_proc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
                         RECT client;
                         GetClientRect(hwnd, &client);
                         layout(panel, client.right, client.bottom);
-                        InvalidateRect(panel->appearance_tab, NULL, FALSE);
-                        InvalidateRect(panel->advanced_tab, NULL, FALSE);
+                        panel_motion(panel);
                         return 0;
                     }
                     case CONTROL_SEASONAL:
@@ -1168,12 +1269,13 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
 {
     if (panel->window)
     {
-        ShowWindow(panel->window, SW_SHOW);
+        ShowWindow(panel->window, IsIconic(panel->window) ? SW_RESTORE : SW_SHOW);
         SetForegroundWindow(panel->window);
         return true;
     }
     ZeroMemory(panel, sizeof *panel);
     panel->settings = settings;
+    panel->browsing = true;
     panel->layout_scene = panel_layout_id(settings->scene);
     panel->layout_preview = settings->show_preview;
     panel->compact_width = GetPrivateProfileIntW(L"windows", L"compact_width", COMPACT_WIDTH,
@@ -1205,22 +1307,16 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
         panel_close(panel);
         return false;
     }
-    int width = settings->show_preview ? panel->preview_width : panel->compact_width;
-    int default_height = panel->layout_scene == SCENE_FOREST ? FOREST_HEIGHT : OTHER_HEIGHT;
-    if (panel->layout_scene == SCENE_DESIGN)
-    {
-        default_height = settings->show_preview ? 620 : 370;
-    }
-    int height = GetPrivateProfileIntW(L"windows", height_key(panel->layout_scene), default_height,
-                                      settings->path);
-    int minimum = minimum_height(panel->layout_scene);
-    RECT rect = window_bounds(width, max_int(minimum, min_int(4096, height)));
+    int width = GetPrivateProfileIntW(L"windows", L"gallery_width", GALLERY_WIDTH, settings->path);
+    int height = GetPrivateProfileIntW(L"windows", L"gallery_height", GALLERY_HEIGHT, settings->path);
+    RECT rect = window_bounds(max_int(MIN_GALLERY_WIDTH, min_int(4096, width)),
+                              max_int(MIN_GALLERY_HEIGHT, min_int(4096, height)));
     RECT work;
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
     int outer_width = min_int(rect.right - rect.left, work.right - work.left);
     int outer_height = min_int(rect.bottom - rect.top, work.bottom - work.top);
     panel->window = CreateWindowExW(WS_EX_APPWINDOW, L"AsciiWallpaperSettings",
-                                    L"AsciiWisp | Settings", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                                    L"AsciiWisp | Library", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                     CW_USEDEFAULT, CW_USEDEFAULT, outer_width,
                                     outer_height, NULL, NULL, instance, panel);
     if (!panel->window)
@@ -1230,6 +1326,7 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     }
     BOOL dark = TRUE;
     DwmSetWindowAttribute(panel->window, 20, &dark, sizeof dark);
+    panel->back = button(panel, L"Library", 24, 18, 74, 38, CONTROL_BACK);
     panel->appearance_tab = button(panel, L"Appearance", 24, 18, 156, 38, CONTROL_APPEARANCE);
     panel->advanced_tab = button(panel, L"Advanced", 200, 18, 156, 38, CONTROL_ADVANCED);
     panel->preview_toggle = checkbox(panel, L"Live preview", 202, 10, 148, 24, CONTROL_PREVIEW);
@@ -1294,8 +1391,15 @@ bool panel_open(Panel *panel, Settings *settings, HINSTANCE instance)
     panel->regenerate = button(panel, L"Regenerate", 24, 652, 103, 34, CONTROL_REGEN);
     panel->presets_button = button(panel, L"Presets...", 136, 652, 103, 34, CONTROL_PRESETS);
     panel->done = button(panel, L"Done", 964, 652, 108, 34, CONTROL_DONE);
-    panel_sync(panel);
+    panel->gallery = gallery_create(panel);
+    if (!panel->gallery)
+    {
+        panel_close(panel);
+        return false;
+    }
+    panel_browse(panel, true);
     ShowWindow(panel->window, SW_SHOW);
+    SetFocus(panel->gallery);
     UpdateWindow(panel->window);
     return true;
 }
@@ -1307,24 +1411,102 @@ static void save_dimension(Panel *panel, const WCHAR *key, int number)
     WritePrivateProfileStringW(L"windows", key, value, panel->settings->path);
 }
 
-void panel_close(Panel *panel)
+static void save_size(Panel *panel)
 {
-    if (panel->window && panel->done && !IsZoomed(panel->window) && !IsIconic(panel->window))
+    if (!panel->window || !panel->done || IsZoomed(panel->window) || IsIconic(panel->window))
+    {
+        return;
+    }
+    RECT client;
+    GetClientRect(panel->window, &client);
+    if (panel->browsing)
+    {
+        save_dimension(panel, L"gallery_width", client.right);
+        save_dimension(panel, L"gallery_height", client.bottom);
+        return;
+    }
+    if (panel->layout_preview)
+    {
+        panel->preview_width = client.right;
+    }
+    else
+    {
+        panel->compact_width = client.right;
+    }
+    save_dimension(panel, L"compact_width", panel->compact_width);
+    save_dimension(panel, L"wide_width", panel->preview_width);
+    save_dimension(panel, height_key(panel->layout_scene), client.bottom);
+}
+
+void panel_browse(Panel *panel, bool browse)
+{
+    bool switching = panel->browsing != browse;
+    if (switching)
+    {
+        save_size(panel);
+    }
+    panel->browsing = browse;
+    Settings *s = panel->settings;
+    int width = GetPrivateProfileIntW(L"windows", L"gallery_width", GALLERY_WIDTH, s->path);
+    int height = GetPrivateProfileIntW(L"windows", L"gallery_height", GALLERY_HEIGHT, s->path);
+    if (browse)
+    {
+        HWND child = GetWindow(panel->window, GW_CHILD);
+        while (child)
+        {
+            if (child != panel->gallery)
+            {
+                ShowWindow(child, SW_HIDE);
+            }
+            child = GetWindow(child, GW_HWNDNEXT);
+        }
+        SetWindowTextW(panel->window, L"AsciiWisp | Library");
+        width = max_int(MIN_GALLERY_WIDTH, width);
+        height = max_int(MIN_GALLERY_HEIGHT, height);
+    }
+    else
+    {
+        ShowWindow(panel->gallery, SW_HIDE);
+        panel->layout_scene = panel_layout_id(s->scene);
+        panel->layout_preview = s->show_preview;
+        width = s->show_preview ? panel->preview_width : panel->compact_width;
+        int initial = panel->layout_scene == SCENE_FOREST ? FOREST_HEIGHT : OTHER_HEIGHT;
+        if (s->scene == SCENE_DESIGN)
+        {
+            initial = s->show_preview ? 620 : 370;
+        }
+        height = GetPrivateProfileIntW(L"windows", height_key(panel->layout_scene), initial, s->path);
+        height = max_int(minimum_height(panel->layout_scene), height);
+        SetWindowTextW(panel->window, L"AsciiWisp | Settings");
+        ShowWindow(panel->back, SW_SHOW);
+        ShowWindow(panel->appearance_tab, SW_SHOW);
+        ShowWindow(panel->advanced_tab, SW_SHOW);
+        ShowWindow(panel->presets_button, SW_SHOW);
+        ShowWindow(panel->done, SW_SHOW);
+    }
+    if (switching && !IsZoomed(panel->window))
+    {
+        resize_panel(panel, min_int(width, 4096), min_int(height, 4096));
+    }
+    if (browse)
     {
         RECT client;
         GetClientRect(panel->window, &client);
-        if (panel->layout_preview)
-        {
-            panel->preview_width = client.right;
-        }
-        else
-        {
-            panel->compact_width = client.right;
-        }
-        save_dimension(panel, L"compact_width", panel->compact_width);
-        save_dimension(panel, L"wide_width", panel->preview_width);
-        save_dimension(panel, height_key(panel->layout_scene), client.bottom);
+        MoveWindow(panel->gallery, 0, 0, client.right, client.bottom, TRUE);
+        ShowWindow(panel->gallery, SW_SHOW);
+        SetFocus(panel->gallery);
     }
+    else
+    {
+        SetFocus(panel->appearance_tab);
+        panel_motion(panel);
+    }
+    panel_sync(panel);
+}
+
+void panel_close(Panel *panel)
+{
+    save_size(panel);
     if (panel->window)
     {
         DestroyWindow(panel->window);

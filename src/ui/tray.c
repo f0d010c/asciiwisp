@@ -74,6 +74,11 @@ static void tray_command(Application *application, UINT id)
         settings_select_scene(&application->settings, SCENE_FOREST);
         application->rebuild = true;
         settings_save(&application->settings);
+        if (application->panel.window)
+        {
+            application->panel_rebuild = true;
+            panel_sync(&application->panel);
+        }
         return;
     }
     if (id >= ID_DENSE && id <= ID_SOFT)
@@ -141,6 +146,11 @@ static void tray_command(Application *application, UINT id)
             return;
     }
     settings_save(&application->settings);
+    if (application->panel.window)
+    {
+        application->panel_rebuild |= application->rebuild;
+        panel_sync(&application->panel);
+    }
 }
 
 void tray_show_menu(Application *application)
@@ -160,7 +170,7 @@ void tray_show_menu(Application *application)
     }
     HMENU menu = menus[0], themes = menus[1], rates = menus[2];
     HMENU density = menus[3], scenes = menus[4], renderers = menus[5];
-    AppendMenuW(menu, MF_STRING, ID_SETTINGS, L"Settings...");
+    AppendMenuW(menu, MF_STRING, ID_SETTINGS, L"Open AsciiWisp...");
     WCHAR path[MAX_PATH];
     for (int i = 0; i < RENDERER_BACKEND_COUNT; i++)
     {
